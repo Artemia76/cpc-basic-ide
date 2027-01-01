@@ -56,6 +56,8 @@ dotnet run --project src/CpcBasic.Cli -- --emu help
 ```
 
 Dans l'éditeur, **Ctrl+F4** ouvre le panneau « Variables en direct » : les mêmes valeurs, relues deux fois par seconde.
+Le menu **Débogage** lance le programme dans rusty-cpc (**Ctrl+R**, sans disquette), ou avec des points d'arrêt (**Ctrl+B** pour
+en poser un, **Ctrl+Maj+R** pour lancer, **F10** pour avancer d'une ligne).
 
 ## Objectifs
 

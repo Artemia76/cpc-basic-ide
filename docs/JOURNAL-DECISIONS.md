@@ -2240,6 +2240,21 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 
 ---
 
+## D280 : menu « Débogage » : injecter, exécuter, points d'arrêt, ligne par ligne (1er janv. 2027) (demande de l'utilisateur ; 2848 tests réussis ; essayé avec rusty-cpc, fenêtre sans écran)
+
+- **Exécuter sans débogage (Ctrl+R) :** compile en mémoire, redémarre le CPC, attend l'invite Ready, place le programme et le lance. Ni disquette, ni `RUN`. Moins d'une seconde sur 464, 664 et 6128.
+- **Exécuter avec débogage (Ctrl+Maj+R) :** pareil, et le CPC s'arrête aux points d'arrêt, puis à la fin du programme, avant que ses variables disparaissent.
+- **Injecter dans le CPC :** place seulement (le bouton « Placer dans le CPC » de D279) ; à lancer par `CALL &4000`.
+- **Points d'arrêt :** Ctrl+B, ou un clic à gauche des numéros (disque rouge). Ils suivent leur ligne quand le texte change. Ctrl+Maj+B : la liste. Sur une ligne sans instruction (`REM`, `DATA`), l'arrêt est à la suivante qui en a. Ils ne sont pas enregistrés avec le programme.
+- **Arrêté :** la ligne est encadrée, le curseur y va, la barre d'état et le panneau la disent (lecteurs d'écran). F10 : ligne suivante (entre dans les `GOSUB`). Ctrl+F10 : pause ou continuer. Ctrl+Maj+F10 : arrêter, le CPC redémarre.
+- **Émulateur :** s'il n'est pas ouvert, l'éditeur le lance (`--gdb`) ; il demande une fois où il est (`EmulatorPath` dans `reglages.json`, menu « Choisir l'émulateur »). Sur un CPC Plus, choisir le BASIC (F1) dans son menu : l'éditeur attend une minute.
+- **Pictogrammes de rusty-cpc :** l'éditeur lui dit ce qu'il fait (`monitor debug on`, `off`, `end`) : lecture pendant un débogage, pause à l'arrêt, carré rouge à la fin, rien en exécution ordinaire.
+- **Comment :** `GeneratedProgram.Lines` (ligne, adresse) et `EndAddresses` ; le code produit ne change pas d'un octet. L'invite est reconnue par l'adresse de retour de la boucle du BASIC dans la pile (&C0B2, ou &C0B3 sur 464), hors interruption. Le lancement fait ce que fait `CALL` : `RST 3`, les deux ROM débranchées.
+- **Où :** `LiveProgram` (l'ancien `LiveVariables`, CpcBasic.Remote, testé par `LiveProgramTests`), `Breakpoints.cs` et `MainWindow.Debug.cs` (CpcIde). Variables en direct (Ctrl+F4) passe du menu Compiler au menu Débogage.
+- **Limites connues :** un point d'arrêt sur une ligne `WHILE` peut n'agir qu'au premier passage ; un arrêt est par ligne, pas par instruction séparée par « : » ; un programme qui charge des fichiers (`LOAD`, `RUN "nom"`) a toujours besoin de sa disquette dans l'émulateur ; les points d'arrêt n'agissent pas dans un autre programme lancé par `RUN "nom"`.
+
+---
+
 ## Notes de fin de session (modèle)
 
 ```

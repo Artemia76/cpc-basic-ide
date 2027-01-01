@@ -89,9 +89,25 @@
                 <MenuItem Header="_Vérifier sans enregistrer" InputGesture="Shift+F5" Click="OnVerifyClick" />
                 <MenuItem Header="Cartouche _GX4000" InputGesture="Ctrl+F5" Click="OnCartridgeClick" />
                 <MenuItem Header="_Liste des variables" InputGesture="F4" Click="OnVariablesClick" />
-                <MenuItem x:Name="LiveMenu" Header="Variables en _direct (émulateur)" InputGesture="Ctrl+F4"
-                          ToggleType="CheckBox" Click="OnLiveClick" />
                 <MenuItem Header="Corriger les _erreurs une par une..." InputGesture="Ctrl+E" Click="OnCorrectorClick" />
+            </MenuItem>
+            <!-- Menu Débogage (D280) : le programme dans l'émulateur rusty-cpc -->
+            <MenuItem Header="_Débogage">
+                <MenuItem Header="_Injecter dans le CPC (sans lancer)" Click="OnInjectClick" />
+                <MenuItem Header="_Exécuter sans débogage" InputGesture="Ctrl+R" Click="OnRunClick" />
+                <MenuItem Header="Exécuter avec _débogage" InputGesture="Ctrl+Shift+R" Click="OnRunDebugClick" />
+                <Separator />
+                <MenuItem x:Name="PauseMenu" Header="_Pause" InputGesture="Ctrl+F10" Click="OnPauseClick" />
+                <MenuItem Header="_Ligne suivante" InputGesture="F10" Click="OnStepClick" />
+                <MenuItem Header="_Arrêter (redémarre le CPC)" InputGesture="Ctrl+Shift+F10" Click="OnStopClick" />
+                <Separator />
+                <MenuItem Header="Point d'arrêt _sur cette ligne" InputGesture="Ctrl+B" Click="OnBreakpointClick" />
+                <MenuItem Header="Lis_te des points d'arrêt" InputGesture="Ctrl+Shift+B" Click="OnBreakpointListClick" />
+                <MenuItem Header="Effacer tous les p_oints d'arrêt" Click="OnClearBreakpointsClick" />
+                <Separator />
+                <MenuItem x:Name="LiveMenu" Header="_Variables en direct" InputGesture="Ctrl+F4"
+                          ToggleType="CheckBox" Click="OnLiveClick" />
+                <MenuItem Header="Choisir l'é_mulateur..." Click="OnChooseEmulatorClick" />
             </MenuItem>
             <MenuItem Header="_Assembleur">
                 <MenuItem Header="_Nouveau programme assembleur" Click="OnAsmNewClick" />

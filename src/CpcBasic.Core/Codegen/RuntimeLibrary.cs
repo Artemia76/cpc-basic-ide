@@ -342,6 +342,9 @@ public static class RuntimeLibrary
     public const string InputStrLabel = "rt_input_str";
 
     public const string ArrayName = "Array";
+    // Attente d'une touche après un message d'erreur : le programme est terminé (D280)
+    public const string ErrorEndLabel = "rt_err_flush";
+    public const string FileErrorEndLabel = "rt_file_flush";
     public const string ArrayHeapLabel = "rt_arr_heap";         // début de la mémoire libre (les tableaux sont pris ici)
     public const string ArrayHeapLimitLabel = "rt_arr_limit";   // fin de la mémoire libre (non comprise), changée par MEMORY
     public const string ArrayHeapStartLabel = "rt_heap_start";  // placée par le générateur après les variables
@@ -1223,9 +1226,9 @@ public static class RuntimeLibrary
             e.LdHlLabel("rt_file_m4");
             e.JpLabel(ErrorLabel);
             e.Label("rt_file_quiet");
-            e.Label("rt_file_flush");                // les touches déjà tapées (ESPACE…) ne doivent pas faire repartir tout de suite (D272)
+            e.Label(FileErrorEndLabel);                // les touches déjà tapées (ESPACE…) ne doivent pas faire repartir tout de suite (D272)
             e.CallAddress(KmReadChar);
-            e.JrCLabel("rt_file_flush");
+            e.JrCLabel(FileErrorEndLabel);
             e.CallAddress(KmWaitKey);
             e.JpAddress(0);
             // Fichier qui n'est pas du bon type (OPENIN d'un binaire, LOAD d'un texte ou d'un programme BASIC, D085)
@@ -2446,9 +2449,9 @@ public static class RuntimeLibrary
             e.CallLabel("rt_err_dec");
             e.LdHlLabel("rt_err_crlf");
             e.CallLabel(PrintStringLabel);
-            e.Label("rt_err_flush");                 // les touches déjà tapées ne doivent pas effacer le message (D272)
+            e.Label(ErrorEndLabel);                 // les touches déjà tapées ne doivent pas effacer le message (D272)
             e.CallAddress(KmReadChar);
-            e.JrCLabel("rt_err_flush");
+            e.JrCLabel(ErrorEndLabel);
             e.CallAddress(KmWaitKey);
             e.JpAddress(0);
 

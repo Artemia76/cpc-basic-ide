@@ -61,6 +61,8 @@ if (args[0] == "--emu")
         await using GdbClient client = await GdbClient.ConnectAsync(host, port);
         var remote = new RemoteConsole(client, Console.Out, new CompilerOptions(WithLoader: withLoader, ProgramStart: programStart));
         if (command.Count > 0)
+            await client.ShowActivityAsync(ClientActivity.Watching);   // un passage éclair : pas de pictogramme (D280)
+        if (command.Count > 0)
             return await remote.ExecuteAsync(command, interactive: false) ? 0 : 1;
         await remote.RunInteractiveAsync(Console.In);
         return 0;

@@ -41,6 +41,31 @@ internal sealed class FakeGdbServer : IAsyncDisposable
 
     public volatile bool Running;
 
+    /// <summary>Points d'arrêt posés (Z0), et dernière activité annoncée (« monitor debug ... »).</summary>
+    public readonly SortedSet<int> Breaks = [];
+    public string? Activity;
+
+    /// <summary>Appelé quand le CPC repart ; rend la raison d'un arrêt immédiat, ou null s'il tourne.</summary>
+    public Func<string?>? Continued;
+
+    /// <summary>Après « monitor reset ».</summary>
+    public Action? Reset;
+
+    public int PC
+    {
+        get => Registers[10] | Registers[11] << 8;
+        set => (Registers[10], Registers[11]) = ((byte)value, (byte)(value >> 8));
+    }
+
+    /// <summary>L'invite Ready d'un 6128 : Z80 dans la ROM basse, et la boucle du BASIC dans la pile.</summary>
+    public void GoToPrompt()
+    {
+        PC = 0x1CE1;
+        (Registers[8], Registers[9]) = (0xF0, 0xBF);                     // SP
+        (Registers[20], Registers[21]) = (0x85, 0x7F);                   // BC'
+        (Ram[0xBFF4], Ram[0xBFF5]) = (0xB2, 0xC0);
+    }
+
     public int Port => ((IPEndPoint)listener.LocalEndpoint).Port;
 
     /// <param name="port">0 : un port libre.</param>
@@ -170,6 +195,10 @@ internal sealed class FakeGdbServer : IAsyncDisposable
             Convert.FromHexString(parts[2]).CopyTo(memory, address);
             return ["OK"];
         }
+        if (message.StartsWith("Z0,"))
+            Breaks.Add(Convert.ToInt32(message.Split(',')[1], 16));
+        if (message.StartsWith("z0,"))
+            Breaks.Remove(Convert.ToInt32(message.Split(',')[1], 16));
         if (message[0] is 'Z' or 'z' or 'D')
             return ["OK"];
         if (message == "vCont;s:1")
@@ -177,7 +206,19 @@ internal sealed class FakeGdbServer : IAsyncDisposable
         if (message == "vCont;c:1")
         {
             Running = true;
-            return [];
+            if (Continued?.Invoke() is not string stop)
+                return [];
+            Running = false;
+            return [stop];
+        }
+        if (message.StartsWith("qRcmd,") && Encoding.UTF8.GetString(Convert.FromHexString(message[6..])) is string command
+            && (command == "reset" || command.StartsWith("debug ")))
+        {
+            if (command == "reset")
+                Reset?.Invoke();
+            else
+                Activity = command[6..];
+            return ["OK"];
         }
         if (message == "qRcmd," + Convert.ToHexStringLower("state"u8))
             return ["O" + Convert.ToHexStringLower("mode=1\n"u8), "O" + Convert.ToHexStringLower("crtc=[]\n"u8), "OK"];
