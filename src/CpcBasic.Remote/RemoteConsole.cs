@@ -158,8 +158,8 @@ public sealed class RemoteConsole(GdbClient client, TextWriter output, CompilerO
 
             case "set":
             {
-                (string name, string value) = Assignment(arguments, "set HL=#1234");
-                int number = Integer(value);
+                (string name, string value) = BasicText.Assignment(string.Concat(arguments), "set HL=#1234");
+                int number = BasicText.Integer(value);
                 Show(await PausedAsync(async () =>
                 {
                     CpcRegisters registers = await client.ReadRegistersAsync();
@@ -173,8 +173,8 @@ public sealed class RemoteConsole(GdbClient client, TextWriter output, CompilerO
             case "read":
             {
                 Need(arguments, 1, 2, "read #C000 64");
-                int address = Integer(arguments[0]);
-                int length = arguments.Count > 1 ? Integer(arguments[1]) : 64;
+                int address = BasicText.Integer(arguments[0]);
+                int length = arguments.Count > 1 ? BasicText.Integer(arguments[1]) : 64;
                 if (address < 0 || length is < 1 or > 0x100000)
                     throw new UsageException("Une adresse et une longueur positives sont attendues (1 Mo au plus).");
                 byte[] bytes = await PausedAsync(() => client.ReadMemoryAsync(address, length));
@@ -191,7 +191,7 @@ public sealed class RemoteConsole(GdbClient client, TextWriter output, CompilerO
             case "write":
             {
                 Need(arguments, 2, int.MaxValue, "write #4000 3E 01");
-                int address = Integer(arguments[0]);
+                int address = BasicText.Integer(arguments[0]);
                 byte[] bytes = arguments.Skip(1).Select(HexByte).ToArray();
                 if (address < 0)
                     throw new UsageException("Une adresse positive est attendue.");
@@ -213,7 +213,7 @@ public sealed class RemoteConsole(GdbClient client, TextWriter output, CompilerO
                 {
                     await WarnIfAbsentAsync(variables);
                     foreach (ProgramSymbol symbol in variables.Symbols.OrderBy(s => s.Shown, StringComparer.Ordinal))
-                        output.WriteLine($"&{symbol.Address:X4}  {symbol.Shown} {await DescribeAsync(variables, symbol)}");
+                        output.WriteLine($"&{symbol.Address:X4}  {symbol.Shown} = {await variables.DescribeAsync(symbol, CellsShown)}");
                     return 0;
                 });
                 if (variables.Symbols.Count == 0)
@@ -225,12 +225,12 @@ public sealed class RemoteConsole(GdbClient client, TextWriter output, CompilerO
             {
                 Need(arguments, 2, int.MaxValue, "get jeu.bas SCORE%");
                 BasicVariables variables = VariablesOf(arguments[0]);
-                (ProgramSymbol symbol, int[] indexes, string shown) = Target(variables, string.Concat(arguments.Skip(1)));
+                (ProgramSymbol symbol, int[] indexes, string shown) = variables.Parse(string.Concat(arguments.Skip(1)));
                 await PausedAsync(async () =>
                 {
                     await WarnIfAbsentAsync(variables);
                     int address = await variables.AddressOfAsync(symbol, indexes);
-                    output.WriteLine($"&{address:X4}  {shown} = {Text(await variables.ReadAsync(symbol, indexes))}");
+                    output.WriteLine($"&{address:X4}  {shown} = {BasicText.Show(await variables.ReadAsync(symbol, indexes))}");
                     return 0;
                 });
                 break;
@@ -239,18 +239,13 @@ public sealed class RemoteConsole(GdbClient client, TextWriter output, CompilerO
             case "let":
             {
                 Need(arguments, 2, int.MaxValue, "let jeu.bas SCORE%=500");
-                (string name, string value) = Assignment(arguments.Skip(1).ToList(), "let jeu.bas SCORE%=500");
                 BasicVariables variables = VariablesOf(arguments[0]);
-                (ProgramSymbol symbol, int[] indexes, string shown) = Target(variables, name);
-                double number = Number(value);
                 await PausedAsync(async () =>
                 {
                     // Écrire aux adresses d'un autre programme abîmerait la mémoire : ici on refuse
                     if (!await variables.IsLoadedAsync())
                         throw new UsageException(NotLoaded + " Rien n'a été changé.");
-                    await variables.WriteAsync(symbol, indexes, number);
-                    int address = await variables.AddressOfAsync(symbol, indexes);
-                    output.WriteLine($"&{address:X4}  {shown} = {Text(await variables.ReadAsync(symbol, indexes))}");
+                    output.WriteLine(await variables.AssignAsync(string.Concat(arguments.Skip(1))));
                     return 0;
                 });
                 break;
@@ -259,7 +254,7 @@ public sealed class RemoteConsole(GdbClient client, TextWriter output, CompilerO
             case "step":
             {
                 Need(arguments, 0, 1, "step 10");
-                int count = arguments.Count > 0 ? Integer(arguments[0]) : 1;
+                int count = arguments.Count > 0 ? BasicText.Integer(arguments[0]) : 1;
                 if (count is < 1 or > 100000)
                     throw new UsageException("step attend un nombre d'instructions de 1 à 100000.");
                 if (client.IsRunning)
@@ -282,7 +277,7 @@ public sealed class RemoteConsole(GdbClient client, TextWriter output, CompilerO
 
             case "break":
                 Need(arguments, 1, 1, "break #4000");
-                await AddAsync(BreakKind.Execute, Integer(arguments[0]), 1);
+                await AddAsync(BreakKind.Execute, BasicText.Integer(arguments[0]), 1);
                 break;
 
             case "watch":
@@ -296,9 +291,9 @@ public sealed class RemoteConsole(GdbClient client, TextWriter output, CompilerO
                         case "r": kind = BreakKind.Read; break;
                         case "w": kind = BreakKind.Write; break;
                         case "a": kind = BreakKind.Access; break;
-                        default: length = Integer(word); break;
+                        default: length = BasicText.Integer(word); break;
                     }
-                await AddAsync(kind, Integer(arguments[0]), length);
+                await AddAsync(kind, BasicText.Integer(arguments[0]), length);
                 break;
             }
 
@@ -313,7 +308,7 @@ public sealed class RemoteConsole(GdbClient client, TextWriter output, CompilerO
             {
                 Need(arguments, 1, 1, "delete #4000, ou delete all");
                 bool all = arguments[0].Equals("all", StringComparison.OrdinalIgnoreCase);
-                int address = all ? 0 : Integer(arguments[0]);
+                int address = all ? 0 : BasicText.Integer(arguments[0]);
                 var removed = breaks.Where(b => all || b.Address == address).ToList();
                 if (removed.Count == 0 && !all)
                     throw new UsageException($"Aucun arrêt en &{address:X4}.");
@@ -364,7 +359,7 @@ public sealed class RemoteConsole(GdbClient client, TextWriter output, CompilerO
     async Task InjectAsync(CompileResult compiled)
     {
         byte[] code = compiled.Program!.Code;
-        await PausedAsync(async () => { await client.WriteRamAsync(compiled.Start, code); return 0; });
+        await PausedAsync(async () => { await new BasicVariables(client, compiled).InjectAsync(); return 0; });
         output.WriteLine($"{code.Length} octets placés de &{compiled.Start:X4} à &{compiled.Start + code.Length - 1:X4}.");
         output.WriteLine($"Sur le CPC, à l'invite Ready, tapez CALL &{compiled.Start:X4}");
         if (compiled.Missing.Count > 0)
@@ -375,34 +370,6 @@ public sealed class RemoteConsole(GdbClient client, TextWriter output, CompilerO
     {
         if (!await variables.IsLoadedAsync())
             output.WriteLine($"ATTENTION : {NotLoaded} Les valeurs ci-dessous sont sans doute fausses.");
-    }
-
-    static async Task<string> DescribeAsync(BasicVariables variables, ProgramSymbol symbol)
-    {
-        if (!symbol.IsArray)
-            return "= " + Text(await variables.ReadAsync(symbol, []));
-        int[]? sizes = await variables.ReadSizesAsync(symbol);
-        if (sizes is null)
-            return ": tableau pas encore créé";
-        IReadOnlyList<object> cells = await variables.ReadCellsAsync(symbol, CellsShown) ?? [];
-        string more = sizes.Aggregate(1L, (total, size) => total * size) > cells.Count ? ", ..." : "";
-        return $": DIM ({string.Join(", ", sizes.Select(s => s - 1))}) = {string.Join(", ", cells.Select(Text))}{more}";
-    }
-
-    // SCORE%, T(3) ou T(2, 5)
-    static (ProgramSymbol Symbol, int[] Indexes, string Shown) Target(BasicVariables variables, string text)
-    {
-        int open = text.IndexOf('(');
-        if (open < 0)
-        {
-            ProgramSymbol simple = variables.Find(text, array: false);
-            return (simple, [], simple.Shown);
-        }
-        if (!text.EndsWith(')'))
-            throw new UsageException("Une case de tableau s'écrit T(3) ou T(2, 5).");
-        ProgramSymbol array = variables.Find(text[..open], array: true);
-        int[] indexes = text[(open + 1)..^1].Split(',').Select(Integer).ToArray();
-        return (array, indexes, $"{array.Shown[..^2]}({string.Join(", ", indexes)})");
     }
 
     // ---------- Arrêts ----------
@@ -461,47 +428,10 @@ public sealed class RemoteConsole(GdbClient client, TextWriter output, CompilerO
 
     // ---------- Lecture des mots ----------
 
-    static string Text(object value) => value switch
-    {
-        string text => $"\"{text}\"",
-        double real => real.ToString("G10", CultureInfo.InvariantCulture),
-        _ => Convert.ToString(value, CultureInfo.InvariantCulture)!
-    };
-
     static void Need(List<string> arguments, int least, int most, string example)
     {
         if (arguments.Count < least || arguments.Count > most)
             throw new UsageException($"Exemple : {example}");
-    }
-
-    static (string Name, string Value) Assignment(List<string> arguments, string example)
-    {
-        string[] sides = string.Concat(arguments).Split('=', 2);
-        if (sides.Length != 2 || sides[0].Trim().Length == 0 || sides[1].Trim().Length == 0)
-            throw new UsageException($"Exemple : {example}");
-        return (sides[0].Trim(), sides[1].Trim());
-    }
-
-    static double Number(string text)
-    {
-        string word = text.Trim();
-        string? hex = word.StartsWith('&') || word.StartsWith('#') ? word[1..]
-            : word.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? word[2..] : null;
-        if (hex is not null)
-        {
-            if (int.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int value))
-                return value;
-        }
-        else if (double.TryParse(word, NumberStyles.Float, CultureInfo.InvariantCulture, out double real))
-            return real;
-        throw new UsageException($"Ce n'est pas un nombre : {text}");
-    }
-
-    static int Integer(string text)
-    {
-        double value = Number(text);
-        return value == Math.Floor(value) && Math.Abs(value) <= int.MaxValue
-            ? (int)value : throw new UsageException($"Un nombre entier est attendu : {text}");
     }
 
     static byte HexByte(string text) =>

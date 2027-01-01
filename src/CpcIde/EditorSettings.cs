@@ -80,6 +80,9 @@ public sealed class EditorSettings
     // compilateur les trouve (les erreurs de blocs viennent après les autres)
     public bool SortMessagesByRow { get; set; }
 
+    /// <summary>Port de l'émulateur pour les variables en direct (D279), celui de « rusty-cpc --gdb » ; à changer dans ce fichier.</summary>
+    public int EmulatorPort { get; set; } = CpcBasic.Remote.GdbClient.DefaultPort;
+
     static string Key(string path) => Path.GetFullPath(path).ToUpperInvariant();
 
     public bool IsBreakIgnored(string path) => BreakIgnoredFiles.Contains(Key(path));
@@ -116,6 +119,8 @@ public sealed class EditorSettings
                 {
                     settings.FontSize = Math.Clamp(settings.FontSize, MinFontSize, MaxFontSize);
                     settings.LibraryFontSize = Math.Clamp(settings.LibraryFontSize, MinFontSize, MaxFontSize);
+                    if (settings.EmulatorPort is < 1 or > 65535)
+                        settings.EmulatorPort = CpcBasic.Remote.GdbClient.DefaultPort;
                     settings.RealByDefaultFiles ??= new();
                     settings.BreakIgnoredFiles ??= new();
                     return settings;

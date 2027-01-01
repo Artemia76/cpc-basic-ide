@@ -2225,6 +2225,19 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Tests :** `GdbClientTests`, `BasicVariablesTests`, avec un faux émulateur (`FakeGdbServer`).
 - **Reste :** un panneau dans l'éditeur ; points d'arrêt sur une ligne BASIC.
 
+
+## D279 : panneau « Variables en direct » dans l'éditeur (1er janv. 2027) (demande de l'utilisateur ; 2840 tests réussis ; fenêtre essayée avec rusty-cpc, sans écran)
+
+- **Fait :** Ctrl+F4 (menu Compiler) ouvre à droite de l'éditeur un panneau qui relit deux fois par seconde les variables du programme pendant qu'il tourne dans rusty-cpc (`rusty-cpc 6128 --gdb 6128`). Un ● marque ce qui vient de changer. Ctrl+F4 de nouveau : fermer.
+- **Changer une valeur :** Entrée (ou double clic) sur la variable, puis la valeur, écrite comme en BASIC : `SCORE%=500`, `T(1,2)=3`. Les textes ne se changent pas.
+- **Boutons :** « Pause » / « Continuer » ; « Placer dans le CPC » met le programme dans la mémoire sans disquette (à l'invite Ready, puis CALL &4000).
+- **Clavier :** F6 passe de l'éditeur aux messages puis au panneau ; Échap revient à l'éditeur. Taille du texte et contraste élevé suivis.
+- **Quel programme :** compilé avec les réglages de l'éditeur, comme F5 (ce qui lève une limite de D278) ; après un F5, celui de ce F5. Si la mémoire du CPC en contient un autre, le panneau le dit et n'écrit rien.
+- **Connexion :** toute seule, et reprise si l'émulateur est relancé. rusty-cpc n'accepte qu'un client : fermer le panneau avant d'utiliser `CpcBasic.Cli --emu`. Autre port : `EmulatorPort` dans `reglages.json`.
+- **Effet sur le jeu :** le CPC s'arrête 1 à 2 ms par lecture (10 ms au plus, mesuré) ; rusty-cpc attend la fin d'une lecture avant l'image suivante (CD-DBG-023).
+- **Où :** `LiveVariables` (CpcBasic.Remote, tout le suivi, testé par `LiveVariablesTests`), `LivePanel` (CpcIde, l'affichage).
+- **Limite connue :** un tableau montre ses 12 premières cases.
+
 ---
 
 ## Notes de fin de session (modèle)

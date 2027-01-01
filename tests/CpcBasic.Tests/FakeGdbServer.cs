@@ -15,7 +15,7 @@ namespace CpcBasic.Tests;
 /// </summary>
 internal sealed class FakeGdbServer : IAsyncDisposable
 {
-    readonly TcpListener listener = new(IPAddress.Loopback, 0);
+    readonly TcpListener listener;
     readonly Task serving;
     NetworkStream? stream;
 
@@ -43,8 +43,10 @@ internal sealed class FakeGdbServer : IAsyncDisposable
 
     public int Port => ((IPEndPoint)listener.LocalEndpoint).Port;
 
-    public FakeGdbServer()
+    /// <param name="port">0 : un port libre.</param>
+    public FakeGdbServer(int port = 0)
     {
+        listener = new TcpListener(IPAddress.Loopback, port);
         listener.Start();
         serving = Task.Run(ServeAsync);
     }
@@ -54,6 +56,14 @@ internal sealed class FakeGdbServer : IAsyncDisposable
     {
         Running = false;
         await SendAsync(reply);
+    }
+
+    /// <summary>Attend que le CPC tourne : le protocole ne confirme pas la reprise, elle peut arriver un peu après.</summary>
+    public async Task RunsAsync()
+    {
+        for (int i = 0; i < 500 && !Running; i++)
+            await Task.Delay(10);
+        Assert.True(Running);
     }
 
     public static string Compress(string text)

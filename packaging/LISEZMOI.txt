@@ -28,6 +28,8 @@ Barre de menus (touche Alt, puis la lettre soulignee) :
             Tout selectionner
   Compiler  Compiler le programme (F5), Cartouche GX4000 (Ctrl+F5),
             Verifier sans enregistrer (Maj+F5), Liste des variables (F4),
+            Variables en direct (Ctrl+F4 : leurs valeurs pendant que le
+            programme tourne dans rusty-cpc, lance avec --gdb 6128),
             Corriger les erreurs une par une (Ctrl+E, nouveau dans la
             0.11.0 : ACCEPTER ou PASSER chaque correction proposee)
   Bibliotheques  Liste des bibliotheques (Maj+F4)

@@ -285,6 +285,7 @@ public partial class MainWindow : Window
     void OnTextClick(object? sender, RoutedEventArgs e) => ToggleTextOnDisk();
     void OnVersionClick(object? sender, RoutedEventArgs e) => ToggleCpcVersion();
     void OnVariablesClick(object? sender, RoutedEventArgs e) => ShowVariables();
+    async void OnLiveClick(object? sender, RoutedEventArgs e) => await ToggleLiveAsync();
     void OnLibrariesClick(object? sender, RoutedEventArgs e) => ShowLibraries();
 
     // Assembleur seul (D163, D164) : une fenêtre par programme assembleur
@@ -424,12 +425,12 @@ public partial class MainWindow : Window
         {
             new MessageItem("Raccourcis clavier :", 0),
             new MessageItem("Ctrl+N : nouveau programme.   Ctrl+O : ouvrir un programme (ou glisser le fichier sur la fenêtre).   Ctrl+S : enregistrer.   Ctrl+Maj+S : enregistrer sous un autre nom.", 0),
-            new MessageItem("F5 : compiler.   F4 : liste des variables.   Maj+F4 : liste des bibliothèques et de leurs commandes.", 0),
+            new MessageItem("F5 : compiler.   F4 : liste des variables.   Ctrl+F4 : leurs valeurs en direct dans rusty-cpc.   Maj+F4 : liste des bibliothèques et de leurs commandes.", 0),
             new MessageItem("Maj+F5 : vérifier sans enregistrer (rien n'est écrit : ni le programme, ni la disquette).", 0),
             new MessageItem("Maj+F1 : la page de la bible du mot sous le curseur (menu Aide : le sommaire de la bible).", 0),
             new MessageItem("Ctrl+E : corriger les erreurs une par une (ACCEPTER, PASSER ou FERMER ; Ctrl+Z annule une correction).", 0),
             new MessageItem("Ctrl+F5 : cartouche GX4000 (NOM.cpr, pour la console GX4000 et les CPC Plus).", 0),
-            new MessageItem("F6 : passer de l'éditeur aux messages, et inversement.   Entrée sur un message d'erreur : aller à la ligne.", 0),
+            new MessageItem("F6 : passer de l'éditeur aux messages (puis aux variables en direct), et inversement.   Entrée sur un message d'erreur : aller à la ligne.", 0),
             new MessageItem("F7 : version du CPC, française (AZERTY, é è à ç ù) ou anglaise (QWERTY).", 0),
             new MessageItem("F8 : variables sans signe entières ou à virgule.   F9 : touche ESC comme le CPC ou ignorée.", 0),
             new MessageItem("F11 : texte du programme sur la disquette (pour le vrai BASIC : LOAD\"NOM.TXT\" puis RUN).", 0),
@@ -533,9 +534,12 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.F6)
         {
-            // F6 : passer de l'éditeur au panneau de messages, et inversement
+            // F6 : passer de l'éditeur au panneau de messages, puis aux variables en direct si elles sont là (D279)
             e.Handled = true;
-            if (MessageList.IsKeyboardFocusWithin)
+            bool inPanel = livePanel?.IsKeyboardFocusWithin == true;
+            if (livePanel is not null && !inPanel && (MessageList.IsKeyboardFocusWithin || MessageList.ItemCount == 0))
+                livePanel.FocusList();
+            else if (MessageList.IsKeyboardFocusWithin || inPanel)
                 Editor.TextArea.Focus();
             else
             {
@@ -609,6 +613,11 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             ShowLibraries();
+        }
+        else if (e.Key == Key.F4 && ctrl)
+        {
+            e.Handled = true;
+            await ToggleLiveAsync();              // D279
         }
         else if (e.Key == Key.F4)
         {
@@ -741,6 +750,54 @@ public partial class MainWindow : Window
         items.AddRange(variables.Select(v => new MessageItem(v.Text, v.Line, MessageKind.Info, v.Address)));
         ShowMessages(items);
     }
+
+    // Ctrl+F4 : variables en direct (D279), dans un panneau à droite de l'éditeur. Fermé, il se déconnecte de l'émulateur.
+    LivePanel? livePanel;
+    const double LiveWidth = 340;
+
+    async Task ToggleLiveAsync()
+    {
+        ColumnDefinition column = EditorArea.ColumnDefinitions[2];
+        if (livePanel is LivePanel old)
+        {
+            livePanel = null;
+            LiveMenu.IsChecked = LiveSplitter.IsVisible = false;
+            EditorArea.Children.Remove(old);
+            column.Width = GridLength.Auto;
+            column.MinWidth = 0;
+            Editor.TextArea.Focus();
+            await old.StopAsync();
+            return;
+        }
+        var panel = livePanel = new LivePanel(settings.EmulatorPort, CompileForLive, () => settings.CpcVersion, () => Editor.TextArea.Focus());
+        Grid.SetColumn(panel, 2);
+        EditorArea.Children.Add(panel);
+        column.Width = new GridLength(LiveWidth);
+        column.MinWidth = 200;
+        LiveMenu.IsChecked = LiveSplitter.IsVisible = true;
+        ApplyAppearance();
+        await panel.StartAsync();
+    }
+
+    // Le texte de l'éditeur, avec les mêmes réglages que F5, sans rien enregistrer ; null s'il a des erreurs
+    CompileResult? CompileForLive()
+    {
+        try
+        {
+            UseLibraries(LibraryFolders.Load());
+            CompileResult result = Compiler.CompileToDisk(Editor.Text, "PROG", CurrentOptions());
+            return result.Success ? result : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    // Réglages de la compilation du programme ouvert
+    CompilerOptions CurrentOptions() =>
+        new(TargetMachine.AllCpc, realByDefault, breakKey, settings.CpcVersion, settings.DebugMode, settings.PreferSize, libraries,
+            settings.WithLoader);
 
     // F7 : version du CPC, française ou anglaise ; pour tous les programmes (D126). Les textes entre guillemets du
     // programme sont convertis : chaque caractère garde son code et prend le dessin de la nouvelle version.
@@ -901,7 +958,8 @@ public partial class MainWindow : Window
         StatusText.Foreground = StatusRight.Foreground = Make(high ? "#FFFFFF" : "#000000");
         StatusBar.Background = Make(high ? "#000000" : "#F0F0F0");
         StatusBar.BorderBrush = Make(high ? "#FFFFFF" : "#C8C8C8");
-        MessageSplitter.Background = Make(high ? "#FFFFFF" : "#808080");
+        MessageSplitter.Background = LiveSplitter.Background = Make(high ? "#FFFFFF" : "#808080");
+        livePanel?.ApplyAppearance(Math.Max(16, settings.FontSize), high);
 
         UpdateOptionButtons();
 
@@ -972,6 +1030,7 @@ public partial class MainWindow : Window
         if (!await ConfirmDiscardOrSaveAsync())
             return false;
         SetText("");
+        livePanel?.Recompile();
         currentPath = null;
         UpdateTitle();
         ShowMessage(message);
@@ -1040,6 +1099,7 @@ public partial class MainWindow : Window
             RememberDisk(path);
             realByDefault = settings.IsRealByDefault(path);   // réglage mémorisé pour ce programme (D066)
             breakKey = !settings.IsBreakIgnored(path);        // D083
+            livePanel?.Recompile();                           // D279
             UpdateOptionButtons();
             UpdateTitle();
             ShowMessage($"Fichier ouvert : {path}");
@@ -1241,9 +1301,7 @@ public partial class MainWindow : Window
                     .FirstOrDefault(f => Path.GetFileName(f).Equals(file, StringComparison.OrdinalIgnoreCase));
                 return found is null ? null : new DataFile(Path.GetFileName(found).ToUpperInvariant(), File.ReadAllBytes(found));
             }
-            result = Compiler.CompileWithLinked(Editor.Text, name,
-                                                new CompilerOptions(TargetMachine.AllCpc, realByDefault, breakKey, settings.CpcVersion, settings.DebugMode, settings.PreferSize, libraries,
-                                                                    settings.WithLoader), Find, FindData);
+            result = Compiler.CompileWithLinked(Editor.Text, name, CurrentOptions(), Find, FindData);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
@@ -1261,6 +1319,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        livePanel?.Follow(result);                 // D279 : les variables en direct suivent ce programme
         string dskPath = Path.ChangeExtension(path, ".dsk");
         string? textNote = null;
         if (settings.TextOnDisk)
