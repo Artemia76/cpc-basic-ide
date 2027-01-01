@@ -210,7 +210,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        string? FileOf(string program) => Directory.EnumerateFiles(programFolder, "*.bas")
+        string? FileOf(string program) => FileSearch.Files(programFolder, "*.bas")
             .FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(program, StringComparison.OrdinalIgnoreCase));
         ProgramSource? Find(string program) => FileOf(program) is string file
             ? new ProgramSource(File.ReadAllText(file), new CompilerOptions(TargetMachine.AllCpc, settings.IsRealByDefault(file),
@@ -1225,7 +1225,7 @@ public partial class MainWindow : Window
             string folder = Path.GetDirectoryName(path) ?? ".";
             ProgramSource? Find(string program)
             {
-                string? file = Directory.EnumerateFiles(folder, "*.bas")
+                string? file = FileSearch.Files(folder, "*.bas")
                     .FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(program, StringComparison.OrdinalIgnoreCase));
                 if (file is null)
                     return null;
@@ -1369,7 +1369,7 @@ public partial class MainWindow : Window
             string folder = Path.GetDirectoryName(path) ?? ".";
             ProgramSource? Find(string program)
             {
-                string? file = Directory.EnumerateFiles(folder, "*.bas")
+                string? file = FileSearch.Files(folder, "*.bas")
                     .FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(program, StringComparison.OrdinalIgnoreCase));
                 if (file is null)
                     return null;
@@ -1458,7 +1458,7 @@ public partial class MainWindow : Window
             {
                 if (folder is null)
                     return null;
-                string? file = Directory.EnumerateFiles(folder, "*.bas")
+                string? file = FileSearch.Files(folder, "*.bas")
                     .FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(program, StringComparison.OrdinalIgnoreCase));
                 return file is null ? null
                     : new ProgramSource(File.ReadAllText(file),

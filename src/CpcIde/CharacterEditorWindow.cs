@@ -27,7 +27,7 @@ public sealed class CharacterEditorWindow : Window
     readonly GlyphView preview;
     readonly TextBox code = new() { Text = "240", Width = 80, FontSize = 18 };
     readonly TextBox number = new() { Width = 100, FontSize = 18 };
-    readonly TextBlock line = new() { FontSize = 18, FontFamily = new FontFamily("Consolas, Courier New, monospace"), Margin = new Thickness(0, 8) };
+    readonly TextBlock line = new() { FontSize = 18, FontFamily = new FontFamily("Consolas, Courier New, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"), Margin = new Thickness(0, 8) };
     readonly TextBlock note = new() { FontSize = 15, TextWrapping = TextWrapping.Wrap, MaxWidth = 620 };
     readonly Func<string> programText;
     readonly Func<string> cursorLine;

@@ -90,7 +90,7 @@ public sealed class AsmProgramWindow : Window
         editor = new TextEditor
         {
             ShowLineNumbers = true,
-            FontFamily = new FontFamily("Cascadia Code,Consolas,Menlo,Monospace"),
+            FontFamily = new FontFamily("Cascadia Code,Consolas,Menlo,DejaVu Sans Mono,Liberation Mono,Noto Sans Mono,Monospace"),
             FontSize = codeSize,
             Background = new SolidColorBrush(Color.Parse("#000080")),
             Foreground = new SolidColorBrush(Color.Parse("#FFFF00")),
