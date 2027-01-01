@@ -89,6 +89,8 @@
                 <MenuItem Header="_Vérifier sans enregistrer" InputGesture="Shift+F5" Click="OnVerifyClick" />
                 <MenuItem Header="Cartouche _GX4000" InputGesture="Ctrl+F5" Click="OnCartridgeClick" />
                 <MenuItem Header="_Liste des variables" InputGesture="F4" Click="OnVariablesClick" />
+                <MenuItem x:Name="LiveMenu" Header="Variables en _direct (émulateur)" InputGesture="Ctrl+F4"
+                          ToggleType="CheckBox" Click="OnLiveClick" />
                 <MenuItem Header="Corriger les _erreurs une par une..." InputGesture="Ctrl+E" Click="OnCorrectorClick" />
             </MenuItem>
             <MenuItem Header="_Assembleur">
@@ -174,15 +176,21 @@
              pour agrandir ou réduire les messages (D113). -->
         <Grid x:Name="WorkArea" RowDefinitions="*,Auto,170">
             <!-- Éditeur : papier bleu et stylo jaune, comme le MODE 1 du CPC -->
-            <AvaloniaEdit:TextEditor x:Name="Editor" Grid.Row="0"
-                                     ShowLineNumbers="True"
-                                     FontFamily="Cascadia Code,Consolas,Menlo,Monospace"
-                                     FontSize="16"
-                                     Background="#000080"
-                                     Foreground="#FFFF00"
-                                     AutomationProperties.Name="Éditeur du programme BASIC"
-                                     HorizontalScrollBarVisibility="Auto"
-                                     VerticalScrollBarVisibility="Auto" />
+            <!-- À droite de l'éditeur : les variables en direct (Ctrl+F4, D279), créées à la demande ; cachées au départ -->
+            <Grid x:Name="EditorArea" Grid.Row="0" ColumnDefinitions="*,Auto,Auto">
+                <AvaloniaEdit:TextEditor x:Name="Editor" Grid.Column="0"
+                                         ShowLineNumbers="True"
+                                         FontFamily="Cascadia Code,Consolas,Menlo,Monospace"
+                                         FontSize="16"
+                                         Background="#000080"
+                                         Foreground="#FFFF00"
+                                         AutomationProperties.Name="Éditeur du programme BASIC"
+                                         HorizontalScrollBarVisibility="Auto"
+                                         VerticalScrollBarVisibility="Auto" />
+                <GridSplitter x:Name="LiveSplitter" Grid.Column="1" Width="6" IsVisible="False"
+                              ResizeDirection="Columns" Background="#808080"
+                              AutomationProperties.Name="Séparation entre l'éditeur et les variables en direct" />
+            </Grid>
 
             <GridSplitter x:Name="MessageSplitter" Grid.Row="1" Height="6"
                           ResizeDirection="Rows" Background="#808080"

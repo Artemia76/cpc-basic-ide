@@ -22,6 +22,10 @@ public sealed class BasicVariables
     readonly int start;
     readonly CpcLanguage language;
 
+    // Copie de la zone des variables (PreloadAsync), ou vide
+    int preloadedAt;
+    byte[] preloaded = [];
+
     /// <param name="language">Table des caractères pour montrer les textes.</param>
     public BasicVariables(GdbClient client, CompileResult compiled, CpcLanguage language = CpcLanguage.French)
     {
@@ -32,6 +36,33 @@ public sealed class BasicVariables
     }
 
     public IReadOnlyList<ProgramSymbol> Symbols => program.Symbols;
+
+    /// <summary>Adresse où le programme se charge, et que CALL doit appeler.</summary>
+    public int Start => start;
+
+    /// <summary>Place le programme dans la mémoire, variables comprises (à zéro).</summary>
+    public Task InjectAsync(CancellationToken cancel = default) => client.WriteRamAsync(start, program.Code, cancel);
+
+    /// <summary>
+    /// Lit d'un coup la zone de toutes les variables (D279) : les lectures suivantes s'en servent. À n'utiliser que pour
+    /// une série de lectures dans la même pause ; une écriture l'oublie.
+    /// </summary>
+    public async Task PreloadAsync(CancellationToken cancel = default)
+    {
+        if (Symbols.Count == 0)
+            return;
+        int first = Symbols.Min(s => s.Address);
+        int end = Symbols.Max(s => s.Address + (s.IsArray ? 2 + 2 * s.Dimensions : SizeOf(s.Type)));
+        preloaded = await client.ReadRamAsync(first, end - first, cancel);
+        preloadedAt = first;
+    }
+
+    async Task<byte[]> ReadRamAsync(int address, int length, CancellationToken cancel)
+    {
+        int at = address - preloadedAt;
+        return at >= 0 && at + length <= preloaded.Length
+            ? preloaded[at..(at + length)] : await client.ReadRamAsync(address, length, cancel);
+    }
 
     /// <summary>
     /// Vrai si ce programme, compilé avec les mêmes réglages, est bien dans la mémoire. Seules les instructions sont
@@ -77,7 +108,7 @@ public sealed class BasicVariables
     public async Task<object> ReadAsync(ProgramSymbol symbol, IReadOnlyList<int> indexes, CancellationToken cancel = default)
     {
         int address = await AddressOfAsync(symbol, indexes, cancel);
-        return await DecodeAsync(symbol.Type, await client.ReadRamAsync(address, SizeOf(symbol.Type), cancel), cancel);
+        return await DecodeAsync(symbol.Type, await ReadRamAsync(address, SizeOf(symbol.Type), cancel), cancel);
     }
 
     /// <summary>Les premières cases d'un tableau, dans l'ordre de la mémoire ; null si DIM n'a pas encore été exécuté.</summary>
@@ -102,6 +133,48 @@ public sealed class BasicVariables
     {
         byte[] bytes = Encode(symbol, value);   // d'abord : une valeur refusée ne touche pas à la mémoire
         await client.WriteRamAsync(await AddressOfAsync(symbol, indexes, cancel), bytes, cancel);
+        preloaded = [];
+    }
+
+    /// <summary>Change un nombre écrit comme en BASIC : « SCORE%=500 », « T(1, 2)=&amp;FF ». Rend « SCORE% = 500 ».</summary>
+    public async Task<string> AssignAsync(string assignment, CancellationToken cancel = default)
+    {
+        (string name, string value) = BasicText.Assignment(assignment, "SCORE%=500");
+        (ProgramSymbol symbol, int[] indexes, string shown) = Parse(name);
+        await WriteAsync(symbol, indexes, BasicText.Number(value), cancel);
+        return $"{shown} = {BasicText.Show(await ReadAsync(symbol, indexes, cancel))}";
+    }
+
+    /// <summary>Comprend SCORE%, T(3) ou T(2, 5).</summary>
+    public (ProgramSymbol Symbol, int[] Indexes, string Shown) Parse(string text)
+    {
+        text = text.Trim();
+        int open = text.IndexOf('(');
+        if (open < 0)
+        {
+            ProgramSymbol simple = Find(text, array: false);
+            return (simple, [], simple.Shown);
+        }
+        if (!text.EndsWith(')'))
+            throw new ArgumentException("Une case de tableau s'écrit T(3) ou T(2, 5).");
+        ProgramSymbol array = Find(text[..open], array: true);
+        int[] indexes = text[(open + 1)..^1].Split(',').Select(BasicText.Integer).ToArray();
+        return (array, indexes, $"{array.Shown[..^2]}({string.Join(", ", indexes)})");
+    }
+
+    /// <summary>
+    /// La valeur en texte ; pour un tableau : son DIM et ses premières cases, « (2, 3) 0, 1, 2, ... ».
+    /// </summary>
+    public async Task<string> DescribeAsync(ProgramSymbol symbol, int cellsShown, CancellationToken cancel = default)
+    {
+        if (!symbol.IsArray)
+            return BasicText.Show(await ReadAsync(symbol, [], cancel));
+        int[]? sizes = await ReadSizesAsync(symbol, cancel);
+        if (sizes is null)
+            return "pas encore créé (DIM)";
+        IReadOnlyList<object> cells = await ReadCellsAsync(symbol, cellsShown, cancel) ?? [];
+        string more = sizes.Aggregate(1L, (total, size) => total * size) > cells.Count ? ", ..." : "";
+        return $"({string.Join(", ", sizes.Select(s => s - 1))}) {string.Join(", ", cells.Select(BasicText.Show))}{more}";
     }
 
     /// <summary>Adresse de la valeur, de 0 à &amp;FFFF.</summary>
@@ -141,7 +214,7 @@ public sealed class BasicVariables
     {
         if (!array.IsArray)
             throw new ArgumentException($"{array.Shown} n'est pas un tableau.");
-        byte[] header = await client.ReadRamAsync(array.Address, 2 + 2 * array.Dimensions, cancel);
+        byte[] header = await ReadRamAsync(array.Address, 2 + 2 * array.Dimensions, cancel);
         int Word(int at) => header[at] | header[at + 1] << 8;
         int cells = Word(0);
         return cells == 0 ? (0, null) : (cells, Enumerable.Range(1, array.Dimensions).Select(i => Word(2 * i)).ToArray());

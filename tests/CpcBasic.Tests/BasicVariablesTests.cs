@@ -200,8 +200,8 @@ public class BasicVariablesTests
             Assert.Contains("A$ = \"BONJOUR\"", text);
             Assert.Contains("X! = 2.5", text);
             Assert.Contains("  L = -100000", text);
-            Assert.Contains("TB() : DIM (4) = 0, 0, 0, 250, 0", text);
-            Assert.Contains("Z() : tableau pas encore créé", text);
+            Assert.Contains("TB() = (4) 0, 0, 0, 250, 0", text);
+            Assert.Contains("Z() = pas encore créé", text);
         }
         finally
         {

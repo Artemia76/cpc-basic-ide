@@ -55,6 +55,8 @@ dotnet run --project src/CpcBasic.Cli -- --emu let jeu.bas SCORE%=500
 dotnet run --project src/CpcBasic.Cli -- --emu help
 ```
 
+Dans l'éditeur, **Ctrl+F4** ouvre le panneau « Variables en direct » : les mêmes valeurs, relues deux fois par seconde.
+
 ## Objectifs
 
 - Éditeur coloré, avec copier/coller, pour Windows (obligatoire), Linux et macOS (souhaitables)

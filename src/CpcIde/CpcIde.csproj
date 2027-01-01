@@ -30,5 +30,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CpcBasic.Core\CpcBasic.Core.csproj" />
+    <ProjectReference Include="..\CpcBasic.Remote\CpcBasic.Remote.csproj" />
   </ItemGroup>
 </Project>
