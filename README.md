@@ -59,6 +59,12 @@ Dans l'éditeur, **Ctrl+F4** ouvre le panneau « Variables en direct » : les m�
 Le menu **Débogage** lance le programme dans rusty-cpc (**Ctrl+R**, sans disquette), ou avec des points d'arrêt (**Ctrl+B** pour
 en poser un, **Ctrl+Maj+R** pour lancer, **F10** pour avancer d'une ligne).
 
+Pour faire le paquet Linux autonome (`release/CpcBasic-VERSION-linux-x64.tar.gz`) :
+
+```
+packaging/build-release.sh
+```
+
 ## Objectifs
 
 - Éditeur coloré, avec copier/coller, pour Windows (obligatoire), Linux et macOS (souhaitables)
