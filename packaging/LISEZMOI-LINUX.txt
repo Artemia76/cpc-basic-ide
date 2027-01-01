@@ -1,0 +1,37 @@
+CPC BASIC IDE - sous Linux
+==========================
+
+Ce fichier complete LISEZMOI.txt, ecrit pour Windows. Tout le reste
+(menus, raccourcis, commandes) est pareil.
+
+
+1. LANCER L'EDITEUR
+-------------------
+Pour un PC 64 bits (x86-64). Dans un terminal :
+
+    tar xzf CpcBasic-*-linux-x64.tar.gz
+    cd CpcBasic-*-linux-x64
+    ./CpcIde
+
+Il n'est pas utile d'installer .NET.
+
+Si l'editeur ne s'ouvre pas, lisez le message dans le terminal. Il peut
+manquer une bibliotheque du systeme : ICU (libicu), fontconfig, ou celles
+de X11 (libX11, libICE, libSM). Sous Wayland, il faut XWayland, presque
+toujours deja present.
+
+
+2. OU SONT LES FICHIERS
+-----------------------
+- Reglages : ~/.config/CpcBasicIde/reglages.json
+- Vos bibliotheques de commandes : dossier "CPC BASIC IDE/bibliotheques"
+  dans votre dossier Documents.
+
+
+3. CE QUI CHANGE PAR RAPPORT A WINDOWS
+--------------------------------------
+- Editeur de bruitages : "Ecouter" ne marche que sous Windows. Les lignes
+  SOUND, ENV et ENT sont ecrites normalement ; ecoutez-les dans
+  l'emulateur.
+- Le point 9 de LISEZMOI.txt (antivirus) ne concerne que Windows. Pour
+  verifier l'archive : sha256sum, et la somme donnee sur GitHub.
