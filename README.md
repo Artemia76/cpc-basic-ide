@@ -46,6 +46,12 @@ dotnet run --project src/CpcBasic.Cli -- examples/hello.bas
 
 Insérez ensuite le `.dsk` créé dans l'émulateur, puis tapez `RUN"HELLO"`.
 
+Pour faire le paquet Linux autonome (`release/CpcBasic-VERSION-linux-x64.tar.gz`) :
+
+```
+packaging/build-release.sh
+```
+
 ## Objectifs
 
 - Éditeur coloré, avec copier/coller, pour Windows (obligatoire), Linux et macOS (souhaitables)

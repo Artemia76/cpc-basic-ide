@@ -2223,6 +2223,16 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 
 ---
 
+## D283 : script du paquet Linux (1er janv. 2027) (demande de l'utilisateur ; paquet ouvert sous Arch Linux, sur un écran virtuel)
+
+- **Fabrication :** `packaging/build-release.sh` produit `release/CpcBasic-VERSION-linux-x64.tar.gz` et sa somme SHA256. Même contenu que le paquet Windows, plus `LISEZMOI-LINUX.txt`.
+- **Archive .tar.gz :** elle garde le droit d'exécution de `CpcIde`.
+- **Numéro de version :** lu dans `Directory.Build.props`, rien à changer dans ce script.
+- **Dossier `release` :** seuls les fichiers du paquet Linux y sont remplacés. `build-release.cmd`, lui, vide tout le dossier.
+- **Limite connue :** PC 64 bits seulement (pas de paquet ARM).
+
+---
+
 ## Notes de fin de session (modèle)
 
 ```
