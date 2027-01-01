@@ -175,7 +175,7 @@ public static class VariableList
         IReadOnlyDictionary<string, int>? addresses = null;
         if (withAddresses && !analysis.HasErrors)
         {
-            try { addresses = CodeGenerator.Generate(analysis.Program, Compiler.LoadAddress, options).Addresses; }
+            try { addresses = CodeGenerator.Generate(analysis.Program, Compiler.StartOf(options ?? CompilerOptions.Default), options).Addresses; }
             catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or ArgumentException) { }
         }
 

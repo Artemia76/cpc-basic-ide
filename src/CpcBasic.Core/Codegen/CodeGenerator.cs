@@ -16,7 +16,30 @@ namespace CpcBasic.Core.Codegen;
 /// <param name="Addresses">Adresse de chaque variable dans la mémoire du CPC (D132, liste des variables F4) : nom écrit,
 /// signe compris ; « () » ajouté pour un tableau (adresse de sa fiche).</param>
 public sealed record GeneratedProgram(byte[] Code, IReadOnlyList<string> Modules, int MemoryLimit = -1, int MemoryLine = 0,
-                                      IReadOnlyDictionary<string, int>? Addresses = null);
+                                      IReadOnlyDictionary<string, int>? Addresses = null)
+{
+    /// <summary>Les variables et les tableaux avec leur type et leur adresse (D278).</summary>
+    public IReadOnlyList<ProgramSymbol> Symbols { get; init; } = [];
+
+    /// <summary>Taille des instructions du programme, au début de Code : elles ne changent jamais pendant l'exécution (D278).</summary>
+    public int InstructionSize { get; init; }
+}
+
+/// <summary>
+/// Une variable ou un tableau du programme compilé, pour la lire dans la mémoire d'un CPC (D278).
+/// </summary>
+/// <param name="Name">Nom interne, sans « () » : un entier long se termine par « &amp; » (D241).</param>
+/// <param name="Address">Adresse de la valeur ; pour un tableau, adresse de sa fiche (adresse des cases, puis leur nombre
+/// dans chaque dimension).</param>
+/// <param name="Type">Type de la valeur, ou des cases du tableau.</param>
+/// <param name="Dimensions">Nombre de dimensions du tableau ; 0 pour une variable simple.</param>
+public sealed record ProgramSymbol(string Name, int Address, VarType Type, int Dimensions)
+{
+    public bool IsArray => Dimensions > 0;
+
+    /// <summary>Nom écrit dans le programme BASIC, avec « () » pour un tableau.</summary>
+    public string Shown => Name.Replace("&", "") + (IsArray ? "()" : "");
+}
 
 /// <summary>
 /// Transforme un programme analysé en code Z80. Organisation du binaire :
@@ -4952,7 +4975,25 @@ public static class CodeGenerator
 
         List<string> moduleNames = modules.Select(m => m.Name)
             .Concat(libraryCommands.Select(c => $"{c.Library}:{c.Name}")).ToList();   // « GRAPHIQUE:STAR » (D148)
-        return new GeneratedProgram(emitter.ToBytes(), moduleNames, memoryLimit, memoryLine, addresses);
+
+        // Les mêmes avec leur type (D278)
+        var symbols = new List<ProgramSymbol>();
+        foreach ((string name, VariableSlot slot) in variables)
+            if (addresses.TryGetValue(name, out int address))
+                symbols.Add(new ProgramSymbol(name, address, slot.Type, 0));
+        foreach ((string name, (string _, int dimensions)) in arrays)
+            if (addresses.TryGetValue(name + "()", out int address))
+                symbols.Add(new ProgramSymbol(name, address,
+                    byteArrays.Contains(name) ? VarType.Byte
+                    : VariableNames.IsString(name) ? VarType.String
+                    : VariableNames.IsReal(name) ? VarType.Real
+                    : VariableNames.IsLong(name) ? VarType.Long : VarType.Integer, dimensions));
+
+        return new GeneratedProgram(emitter.ToBytes(), moduleNames, memoryLimit, memoryLine, addresses)
+        {
+            Symbols = symbols,
+            InstructionSize = emitter.AddressOf(EndLabel) - emitter.Origin
+        };
     }
 
     // Routines du firmware appelées par les commandes d'écran (décision D046)

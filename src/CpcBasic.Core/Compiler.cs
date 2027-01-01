@@ -37,6 +37,12 @@ public sealed record CompileResult(
 
     /// <summary>Remarques sur ces fichiers (D209) : fichier sans en-tête lu sans adresse...</summary>
     public IReadOnlyList<string> DataNotes { get; init; } = [];
+
+    /// <summary>Le programme principal (octets Z80, adresse et type de ses variables, D278) ; null en cas d'erreur.</summary>
+    public GeneratedProgram? Program { get; init; }
+
+    /// <summary>Adresse où le programme principal se charge et démarre (D275, D278).</summary>
+    public int Start { get; init; } = Compiler.LoadAddress;
 }
 
 /// <summary>
@@ -107,14 +113,17 @@ public static class Compiler
         var missing = new List<string>();
         int mainSize = 0;
         IReadOnlyList<string> mainModules = [];
+        GeneratedProgram? mainProgram = null;
 
         while (waiting.Count > 0)
         {
             (string name, string text, CompilerOptions settings, bool main) = waiting.Dequeue();
-            (IReadOnlyList<Diagnostic> errors, byte[]? code, IReadOnlyList<string> modules, BasicProgram? program) =
-                CompileOne(text, settings);
+            (IReadOnlyList<Diagnostic> errors, GeneratedProgram? generated, BasicProgram? program) = CompileOne(text, settings);
+            byte[]? code = generated?.Code;
+            IReadOnlyList<string> modules = generated?.Modules ?? [];
             if (main)
             {
+                mainProgram = generated;
                 mainSize = code?.Length ?? 0;
                 mainModules = modules;
             }
@@ -247,7 +256,9 @@ public static class Compiler
             Tape = tape,
             Data = data,
             MissingData = missingData,
-            DataNotes = dataNotes
+            DataNotes = dataNotes,
+            Program = mainProgram,
+            Start = StartOf(options ?? CompilerOptions.Default)
         };
     }
 
@@ -290,7 +301,9 @@ public static class Compiler
         while (waiting.Count > 0)
         {
             (string name, string text, CompilerOptions settings, bool main) = waiting.Dequeue();
-            (IReadOnlyList<Diagnostic> errors, byte[]? code, _, BasicProgram? program) = CompileOne(text, ForCartridge(settings));
+            (IReadOnlyList<Diagnostic> errors, GeneratedProgram? generated, BasicProgram? program) =
+                CompileOne(text, ForCartridge(settings));
+            byte[]? code = generated?.Code;
             if (main)
                 mainSize = code?.Length ?? 0;
             if (errors.Count > 0)
@@ -488,12 +501,12 @@ public static class Compiler
         }
     }
 
-    static (IReadOnlyList<Diagnostic> Errors, byte[]? Code, IReadOnlyList<string> Modules, BasicProgram? Program)
+    static (IReadOnlyList<Diagnostic> Errors, GeneratedProgram? Generated, BasicProgram? Program)
         CompileOne(string source, CompilerOptions options)
     {
         AnalysisResult analysis = BasicAnalyzer.Analyze(source, options);
         if (analysis.HasErrors)
-            return (analysis.Diagnostics, null, [], null);
+            return (analysis.Diagnostics, null, null);
 
         int start = StartOf(options);   // D275 : réglage « Début du programme »
         GeneratedProgram generated = CodeGenerator.Generate(analysis.Program, start, options);
@@ -504,7 +517,7 @@ public static class Compiler
         {
             var tooLarge = new Diagnostic(DiagnosticCode.ProgramTooLarge, generated.MemoryLine,
                                           $"{lastAddress:X4}|{generated.MemoryLimit:X4}|{start:X4}");
-            return (Diagnostic.WithBasicLines([tooLarge], source), generated.Code, generated.Modules, null);   // D234
+            return (Diagnostic.WithBasicLines([tooLarge], source), generated, null);   // D234
         }
 
         // D249 : sans MEMORY, le programme doit finir au plus tard à &A67B (au-dessus : la mémoire du système). Avant, il se
@@ -513,8 +526,8 @@ public static class Compiler
         if (generated.MemoryLimit < 0 && !options.Cartridge && lastAddress > CpcMemoryEnd)
         {
             var tooLarge = new Diagnostic(DiagnosticCode.ProgramTooLarge, 0, $"{lastAddress:X4}|{CpcMemoryEnd:X4}|{start:X4}", "CPC");
-            return ([tooLarge], generated.Code, generated.Modules, null);
+            return ([tooLarge], generated, null);
         }
-        return ([], generated.Code, generated.Modules, analysis.Program);
+        return ([], generated, analysis.Program);
     }
 }
