@@ -2265,6 +2265,14 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 
 ---
 
+## D282 : débogage dans l'émulateur sous Linux (1er janv. 2027) (demande de l'utilisateur ; 2849 tests réussis ; essayé sous Arch Linux avec rusty-cpc, sur un écran virtuel)
+
+- **Essayé :** `--emu` (registres, `inject`, `vars`, `get`, `let`) ; dans l'éditeur, lancement de rusty-cpc, point d'arrêt, ligne suivante et variables en direct (D278 à D280).
+- **Corrigé, police :** le panneau « Variables en direct » a la même liste de polices que l'éditeur (D281).
+- **Corrigé, test :** `Une_suite_de_commandes_annonce_le_point_d_arret` échouait parfois : il lisait la liste du faux émulateur avant le dernier message.
+
+---
+
 ## Notes de fin de session (modèle)
 
 ```

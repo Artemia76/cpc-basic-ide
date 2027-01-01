@@ -114,7 +114,7 @@ public sealed class LivePanel : UserControl
 
         list.ItemTemplate = new FuncDataTemplate<Row>((_, _) =>
         {
-            var text = new TextBlock { TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Cascadia Code,Consolas,Menlo,Monospace") };
+            var text = new TextBlock { TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Cascadia Code,Consolas,Menlo,DejaVu Sans Mono,Liberation Mono,Noto Sans Mono,Monospace") };
             text.Bind(TextBlock.TextProperty, new Binding(nameof(Row.Text)));
             var mark = new TextBlock();
             mark.Bind(TextBlock.TextProperty, new Binding(nameof(Row.Mark)));

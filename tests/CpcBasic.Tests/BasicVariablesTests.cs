@@ -247,6 +247,7 @@ public class BasicVariablesTests
         input.Type("quit");
         await run.WaitAsync(TimeSpan.FromSeconds(20));
 
+        await server.RunsAsync();               // la dernière reprise n'est pas confirmée : sans attendre, Received change encore
         Assert.Contains("&4000  exécution", output.ToString());
         Assert.Equal(["?", "Z0,4000,1", "vCont;c:1", "g", "z0,4000,1", "vCont;c:1", "PAUSE", "g", "vCont;c:1"], server.Received);
     }
