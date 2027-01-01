@@ -2211,6 +2211,20 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Fait :** `CodeGenerator.cs` (`ResetLoopTemps`) : avant le test de WHILE, UNTIL, DO WHILE / UNTIL, LOOP WHILE / UNTIL, si le test calcule des textes (fonction en $ ou +), les fiches temporaires sont rendues.
 - **Tests :** `LoopTempsTests` (les cinq sortes de boucles, 40 tours, sur une ligne et sur plusieurs).
 
+
+## D278 : registres, mémoire et variables d'un émulateur, en direct (1er janv. 2027) (demande de l'utilisateur ; 2835 tests réussis ; essayé avec rusty-cpc, 6128)
+
+- **But :** jusqu'ici l'outil écrivait un `.dsk` et ne savait plus rien du programme une fois lancé. On peut maintenant lire et changer les registres, la mémoire et les variables BASIC **par leur nom**, pendant que le programme tourne dans l'émulateur.
+- **Moyen :** le protocole de GDB, sur TCP. rusty-cpc l'offre avec `rusty-cpc --gdb 6128` (éteint par défaut, même ordinateur seulement). Choisi parce qu'il est documenté et que d'autres outils le parlent : tout émulateur qui l'offre avec les registres du Z80 devrait convenir (essayé seulement avec rusty-cpc).
+- **Fait :** projet `src\CpcBasic.Remote` : `GdbClient` (messages, pause, points d'arrêt), `CpcRegisters`, `BasicVariables` (octet, entier, entier long, nombre à virgule, texte, tableaux), `RemoteConsole` (les commandes). Dans `CpcBasic.Core` : `CompileResult.Program` et `Start`, `GeneratedProgram.Symbols` (type et adresse de chaque variable) et `InstructionSize`.
+- **Ligne de commande :** `CpcBasic.Cli --emu [hôte:port] [commande]` ; `--emu help` donne la liste (`regs`, `set`, `read`, `write`, `inject`, `vars`, `get`, `let`, `break`, `watch`, `step`, `continue`...). Sans commande : suite de commandes au clavier, nécessaire pour les points d'arrêt, qui s'effacent à la déconnexion.
+- **Pause :** le protocole ne lit qu'à l'arrêt ; le client met le CPC en pause, lit, puis le relance.
+- **Sécurité :** les instructions en mémoire sont comparées au programme compilé. Si elles diffèrent, `vars` et `get` avertissent, et `let` refuse d'écrire.
+- **Corrigé au passage :** F4 (`VariableList`) donnait les adresses pour un programme en &4000, même avec un autre « Début du programme » (D275).
+- **Limites connues :** `let` ne change pas les textes. Le programme est compilé avec les réglages de la ligne de commande (plus `--debut`, `--sans-chargeur`), sans bibliothèques : un programme fait par F5 dans l'éditeur, avec d'autres réglages (touche ESC, nombres à virgule...), n'est pas reconnu ; passer par `inject`.
+- **Tests :** `GdbClientTests`, `BasicVariablesTests`, avec un faux émulateur (`FakeGdbServer`).
+- **Reste :** un panneau dans l'éditeur ; points d'arrêt sur une ligne BASIC.
+
 ---
 
 ## Notes de fin de session (modèle)

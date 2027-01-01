@@ -1,0 +1,183 @@
+// Copyright (C) 2026 RetroPoke
+// Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le modifier
+// selon les termes de la licence publique générale GNU, version 3.
+// Il est distribué sans aucune garantie. Voir le fichier LICENSE.
+
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+
+namespace CpcBasic.Tests;
+
+/// <summary>
+/// Faux émulateur pour les tests de CpcBasic.Remote (D278) : le protocole de GDB sur un vrai port TCP, avec une mémoire et
+/// des registres simples. Comme rusty-cpc : arrêté à la connexion, sourd à tout sauf à la pause quand il tourne.
+/// </summary>
+internal sealed class FakeGdbServer : IAsyncDisposable
+{
+    readonly TcpListener listener = new(IPAddress.Loopback, 0);
+    readonly Task serving;
+    NetworkStream? stream;
+
+    /// <summary>Mémoire vue par le Z80 ; la mémoire vive à plat (à partir de &amp;10000) est Ram.</summary>
+    public byte[] Cpu = new byte[0x10000];
+    public byte[] Ram = new byte[0x10000];
+    public byte[] Registers = new byte[28];
+
+    /// <summary>Messages reçus, et « PAUSE » pour l'octet 3.</summary>
+    public readonly List<string> Received = [];
+
+    /// <summary>Abîme la prochaine réponse à un message qui commence ainsi.</summary>
+    public string? Corrupt;
+
+    /// <summary>Ne répond jamais aux messages qui commencent ainsi.</summary>
+    public string? Silent;
+
+    /// <summary>Envoie les réponses octet par octet.</summary>
+    public bool Fragmented;
+
+    /// <summary>Réponse à l'octet de pause ; un point d'arrêt a pu être atteint juste avant.</summary>
+    public string PauseReply = "S02";
+
+    public volatile bool Running;
+
+    public int Port => ((IPEndPoint)listener.LocalEndpoint).Port;
+
+    public FakeGdbServer()
+    {
+        listener.Start();
+        serving = Task.Run(ServeAsync);
+    }
+
+    /// <summary>Le CPC qui tourne s'arrête de lui-même (point d'arrêt).</summary>
+    public async Task StopAsync(string reply)
+    {
+        Running = false;
+        await SendAsync(reply);
+    }
+
+    public static string Compress(string text)
+    {
+        var result = new StringBuilder();
+        for (int i = 0; i < text.Length;)
+        {
+            int run = 1;
+            while (i + run < text.Length && text[i + run] == text[i] && run < 90)
+                run++;
+            int repeat = run - 1;
+            while (repeat > 0 && (char)(repeat + 29) is '#' or '$' or '+' or '-')
+                repeat--;
+            if (repeat >= 3)
+                result.Append(text[i]).Append('*').Append((char)(repeat + 29));
+            else
+                result.Append(text[i], repeat + 1);
+            i += repeat + 1;
+        }
+        return result.ToString();
+    }
+
+    static string Sum(string text) => (text.Sum(c => c) & 0xFF).ToString("x2");
+
+    async Task SendAsync(string text, bool corrupt = false)
+    {
+        string packed = Compress(text);
+        byte[] bytes = Encoding.Latin1.GetBytes($"${packed}#{(corrupt ? Sum(packed + "!") : Sum(packed))}");
+        if (!Fragmented)
+        {
+            await stream!.WriteAsync(bytes);
+            return;
+        }
+        foreach (byte b in bytes)
+        {
+            await stream!.WriteAsync(new[] { b });
+            await Task.Yield();
+        }
+    }
+
+    async Task ServeAsync()
+    {
+        try
+        {
+            using TcpClient client = await listener.AcceptTcpClientAsync();
+            client.NoDelay = true;
+            stream = client.GetStream();
+            var one = new byte[1];
+            async Task<int> Next() => await stream.ReadAsync(one) == 0 ? -1 : one[0];
+
+            for (int c = await Next(); c >= 0; c = await Next())
+            {
+                if (c == 3)
+                {
+                    Received.Add("PAUSE");
+                    if (Running)
+                        await StopAsync(PauseReply);
+                    continue;
+                }
+                if (c != '$')
+                    continue;
+                var text = new StringBuilder();
+                while ((c = await Next()) != '#' && c >= 0)
+                    text.Append((char)c);
+                string sum = $"{(char)await Next()}{(char)await Next()}";
+                string message = text.ToString();
+                if (Running || sum != Sum(message))
+                    return;                                  // comme rusty-cpc : connexion coupée
+                Received.Add(message);
+                await stream.WriteAsync("+"u8.ToArray());
+                if (Silent is not null && message.StartsWith(Silent))
+                    continue;
+                bool corrupt = Corrupt is not null && message.StartsWith(Corrupt);
+                foreach (string reply in Answer(message))
+                    await SendAsync(reply, corrupt);
+                if (message == "D")
+                    return;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException) { }
+    }
+
+    IEnumerable<string> Answer(string message)
+    {
+        if (message == "?")
+            return ["T05thread:01;"];
+        if (message == "g")
+            return [Convert.ToHexStringLower(Registers)];
+        if (message[0] == 'G')
+        {
+            Registers = Convert.FromHexString(message[1..]);
+            return ["OK"];
+        }
+        if (message[0] is 'm' or 'M')
+        {
+            string[] parts = message[1..].Split(',', ':');
+            int address = Convert.ToInt32(parts[0], 16), length = Convert.ToInt32(parts[1], 16);
+            if (address + length > 0x20000)
+                return ["E0e"];
+            byte[] memory = address >= 0x10000 ? Ram : Cpu;
+            address &= 0xFFFF;
+            if (message[0] == 'm')
+                return [Convert.ToHexStringLower(memory, address, length)];
+            Convert.FromHexString(parts[2]).CopyTo(memory, address);
+            return ["OK"];
+        }
+        if (message[0] is 'Z' or 'z' or 'D')
+            return ["OK"];
+        if (message == "vCont;s:1")
+            return ["S05"];
+        if (message == "vCont;c:1")
+        {
+            Running = true;
+            return [];
+        }
+        if (message == "qRcmd," + Convert.ToHexStringLower("state"u8))
+            return ["O" + Convert.ToHexStringLower("mode=1\n"u8), "O" + Convert.ToHexStringLower("crtc=[]\n"u8), "OK"];
+        return [""];
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        listener.Stop();
+        stream?.Dispose();
+        await serving;
+    }
+}

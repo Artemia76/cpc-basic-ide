@@ -5,10 +5,12 @@
 
 using CpcBasic.Core;
 using CpcBasic.Core.Output;
+using CpcBasic.Remote;
 
 // Utilisation : CpcBasic.Cli programme.bas [sortie.dsk]
 //               CpcBasic.Cli --essai-gx4000 sortie.cpr   (cartouche d'essai GX4000, D181)
 //               CpcBasic.Cli --gx4000 programme.bas [sortie.cpr]   (programme sur cartouche GX4000, D182)
+//               CpcBasic.Cli --emu [hôte:port] [commande]   (registres, mémoire et variables d'un émulateur, D278)
 //               --debut #2900 (ou &2900) : réglage « Début du programme » (D275), pour la disquette et la cassette
 int programStart = CompilerOptions.ProgramStartMax;
 int startAt = Array.IndexOf(args, "--debut");
@@ -33,8 +35,41 @@ if (args.Length < 1)
     Console.WriteLine("Utilisation : CpcBasic.Cli programme.bas [sortie.dsk]");
     Console.WriteLine("              CpcBasic.Cli --essai-gx4000 sortie.cpr");
     Console.WriteLine("              CpcBasic.Cli --gx4000 programme.bas [sortie.cpr]");
+    Console.WriteLine("              CpcBasic.Cli --emu [hôte:port] [commande] : mise au point dans rusty-cpc (--emu help)");
     Console.WriteLine("              --debut #2900 : le programme commence en &2900 (de &1400 à &4000)");
     return 1;
+}
+
+// Mise au point dans un émulateur lancé avec un serveur GDB, par exemple « rusty-cpc --gdb 6128 » (D278)
+if (args[0] == "--emu")
+{
+    List<string> command = args.Skip(1).ToList();
+    (string host, int port) = ("127.0.0.1", GdbClient.DefaultPort);
+    if (command.Count > 0 && command[0].LastIndexOf(':') is > 0 and int colon
+        && int.TryParse(command[0][(colon + 1)..], out int chosen) && chosen is > 0 and < 65536)
+    {
+        (host, port) = (command[0][..colon], chosen);
+        command.RemoveAt(0);
+    }
+    if (command.Count == 1 && command[0] is "help")
+    {
+        Console.WriteLine(RemoteConsole.Help);
+        return 0;
+    }
+    try
+    {
+        await using GdbClient client = await GdbClient.ConnectAsync(host, port);
+        var remote = new RemoteConsole(client, Console.Out, new CompilerOptions(WithLoader: withLoader, ProgramStart: programStart));
+        if (command.Count > 0)
+            return await remote.ExecuteAsync(command, interactive: false) ? 0 : 1;
+        await remote.RunInteractiveAsync(Console.In);
+        return 0;
+    }
+    catch (GdbException ex)
+    {
+        Console.Error.WriteLine(ex.Message);
+        return 1;
+    }
 }
 
 if (args[0] == "--essai-gx4000")

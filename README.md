@@ -46,6 +46,15 @@ dotnet run --project src/CpcBasic.Cli -- examples/hello.bas
 
 Insérez ensuite le `.dsk` créé dans l'émulateur, puis tapez `RUN"HELLO"`.
 
+Avec l'émulateur rusty-cpc, lancé par `rusty-cpc 6128 --gdb 6128`, on peut aussi placer un programme directement dans la mémoire, puis lire et changer ses variables pendant qu'il tourne :
+
+```
+dotnet run --project src/CpcBasic.Cli -- --emu inject jeu.bas
+dotnet run --project src/CpcBasic.Cli -- --emu vars jeu.bas
+dotnet run --project src/CpcBasic.Cli -- --emu let jeu.bas SCORE%=500
+dotnet run --project src/CpcBasic.Cli -- --emu help
+```
+
 ## Objectifs
 
 - Éditeur coloré, avec copier/coller, pour Windows (obligatoire), Linux et macOS (souhaitables)
