@@ -83,6 +83,9 @@ public sealed class EditorSettings
     /// <summary>Port de l'émulateur pour les variables en direct (D279), celui de « rusty-cpc --gdb » ; à changer dans ce fichier.</summary>
     public int EmulatorPort { get; set; } = CpcBasic.Remote.GdbClient.DefaultPort;
 
+    /// <summary>Émulateur rusty-cpc à lancer s'il n'est pas ouvert (D280) ; null : demandé la première fois.</summary>
+    public string? EmulatorPath { get; set; }
+
     static string Key(string path) => Path.GetFullPath(path).ToUpperInvariant();
 
     public bool IsBreakIgnored(string path) => BreakIgnoredFiles.Contains(Key(path));

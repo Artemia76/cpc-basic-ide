@@ -23,7 +23,19 @@ public sealed record GeneratedProgram(byte[] Code, IReadOnlyList<string> Modules
 
     /// <summary>Taille des instructions du programme, au début de Code : elles ne changent jamais pendant l'exécution (D278).</summary>
     public int InstructionSize { get; init; }
+
+    /// <summary>Première adresse de chaque ligne qui fait quelque chose, dans l'ordre du programme (points d'arrêt, D280).</summary>
+    public IReadOnlyList<LineAddress> Lines { get; init; } = [];
+
+    /// <summary>
+    /// Adresses où le programme est terminé (D280) : il ne fait plus qu'attendre une touche avant de redémarrer le CPC. La fin
+    /// normale, puis celles qui suivent un message d'erreur.
+    /// </summary>
+    public IReadOnlyList<int> EndAddresses { get; init; } = [];
 }
+
+/// <param name="Line">Ligne de l'éditeur, à partir de 1.</param>
+public sealed record LineAddress(int Line, int Address);
 
 /// <summary>
 /// Une variable ou un tableau du programme compilé, pour la lire dans la mémoire d'un CPC (D278).
@@ -3101,6 +3113,7 @@ public static class CodeGenerator
             emitter.Label("prog_run_top");
         }
 
+        var lineAddresses = new List<LineAddress>();
         int statementIndex = 0;
         int basicLine = 0;   // numéro de la ligne BASIC en cours, pour les messages d'erreur des tableaux
         bool insideStream = false;
@@ -3117,6 +3130,14 @@ public static class CodeGenerator
         {
             if (linesAt.TryGetValue(statementIndex, out List<int>? numbersHere))
                 basicLine = numbersHere.Max();
+            // Table des lignes (D280) : l'adresse où mène un GOTO, avant tout ce que la ligne fait d'elle-même
+            if (program.IsStart(statement) && (lineAddresses.Count == 0 || lineAddresses[^1].Line != statement.SourceLine))
+            {
+                int address = emitter.Origin + emitter.Size;
+                if (lineAddresses.Count > 0 && lineAddresses[^1].Address == address)
+                    lineAddresses.RemoveAt(lineAddresses.Count - 1);      // DATA : cette ligne n'a rien produit
+                lineAddresses.Add(new LineAddress(statement.SourceLine, address));
+            }
             EmitLineLabels(statementIndex++);
 
             if (fastPlot && !SafeForPlot(statement))
@@ -4992,7 +5013,10 @@ public static class CodeGenerator
         return new GeneratedProgram(emitter.ToBytes(), moduleNames, memoryLimit, memoryLine, addresses)
         {
             Symbols = symbols,
-            InstructionSize = emitter.AddressOf(EndLabel) - emitter.Origin
+            InstructionSize = emitter.AddressOf(EndLabel) - emitter.Origin,
+            Lines = lineAddresses,
+            EndAddresses = new[] { EndLabel, RuntimeLibrary.ErrorEndLabel, RuntimeLibrary.FileErrorEndLabel }
+                .Where(emitter.HasLabel).Select(emitter.AddressOf).ToList()
         };
     }
 

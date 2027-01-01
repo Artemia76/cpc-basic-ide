@@ -137,6 +137,7 @@ public partial class MainWindow : Window
         // Un espace entre la colonne des numéros de l'éditeur et le texte du programme :
         // sans lui, « 1 » (éditeur) et « 10 » (numéro BASIC) se lisent comme « 110 ».
         Editor.TextArea.LeftMargins.Add(new Border { Width = 14 });
+        InitializeDebugging();                  // D280 : points d'arrêt, à gauche des numéros
 
         // La largeur en colonnes change quand la fenêtre d'édition change de taille
         Editor.TextArea.TextView.PropertyChanged += (_, e) =>
@@ -426,6 +427,8 @@ public partial class MainWindow : Window
             new MessageItem("Raccourcis clavier :", 0),
             new MessageItem("Ctrl+N : nouveau programme.   Ctrl+O : ouvrir un programme (ou glisser le fichier sur la fenêtre).   Ctrl+S : enregistrer.   Ctrl+Maj+S : enregistrer sous un autre nom.", 0),
             new MessageItem("F5 : compiler.   F4 : liste des variables.   Ctrl+F4 : leurs valeurs en direct dans rusty-cpc.   Maj+F4 : liste des bibliothèques et de leurs commandes.", 0),
+            new MessageItem("Ctrl+R : exécuter dans rusty-cpc.   Ctrl+Maj+R : exécuter avec débogage.   Ctrl+F10 : pause ou continuer.   F10 : ligne suivante.   Ctrl+Maj+F10 : arrêter.", 0),
+            new MessageItem("Ctrl+B : point d'arrêt sur la ligne du curseur (ou un clic à gauche des numéros).   Ctrl+Maj+B : liste des points d'arrêt.", 0),
             new MessageItem("Maj+F5 : vérifier sans enregistrer (rien n'est écrit : ni le programme, ni la disquette).", 0),
             new MessageItem("Maj+F1 : la page de la bible du mot sous le curseur (menu Aide : le sommaire de la bible).", 0),
             new MessageItem("Ctrl+E : corriger les erreurs une par une (ACCEPTER, PASSER ou FERMER ; Ctrl+Z annule une correction).", 0),
@@ -517,6 +520,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (await DebugKeyAsync(e))               // D280
+            return;
         if (e.Key == Key.F5 && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             e.Handled = true;
@@ -757,10 +762,12 @@ public partial class MainWindow : Window
 
     async Task ToggleLiveAsync()
     {
-        ColumnDefinition column = EditorArea.ColumnDefinitions[2];
         if (livePanel is LivePanel old)
         {
+            ColumnDefinition column = EditorArea.ColumnDefinitions[2];
             livePanel = null;
+            ShowCurrentLine(null);
+            PauseMenu.Header = "_Pause";
             LiveMenu.IsChecked = LiveSplitter.IsVisible = false;
             EditorArea.Children.Remove(old);
             column.Width = GridLength.Auto;
@@ -769,7 +776,16 @@ public partial class MainWindow : Window
             await old.StopAsync();
             return;
         }
-        var panel = livePanel = new LivePanel(settings.EmulatorPort, CompileForLive, () => settings.CpcVersion, () => Editor.TextArea.Focus());
+        await OpenLiveAsync();
+    }
+
+    async Task<LivePanel> OpenLiveAsync()
+    {
+        if (livePanel is not null)
+            return livePanel;
+        ColumnDefinition column = EditorArea.ColumnDefinitions[2];
+        var panel = livePanel = new LivePanel(settings.EmulatorPort, CompileForLive, () => settings.CpcVersion, () => Editor.TextArea.Focus(),
+                                              Describe, OnLiveChanged);
         Grid.SetColumn(panel, 2);
         EditorArea.Children.Add(panel);
         column.Width = new GridLength(LiveWidth);
@@ -777,6 +793,7 @@ public partial class MainWindow : Window
         LiveMenu.IsChecked = LiveSplitter.IsVisible = true;
         ApplyAppearance();
         await panel.StartAsync();
+        return panel;
     }
 
     // Le texte de l'éditeur, avec les mêmes réglages que F5, sans rien enregistrer ; null s'il a des erreurs
@@ -785,7 +802,8 @@ public partial class MainWindow : Window
         try
         {
             UseLibraries(LibraryFolders.Load());
-            CompileResult result = Compiler.CompileToDisk(Editor.Text, "PROG", CurrentOptions());
+            followedText = Editor.Text;
+            CompileResult result = Compiler.CompileToDisk(followedText, "PROG", CurrentOptions());
             return result.Success ? result : null;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
@@ -959,6 +977,7 @@ public partial class MainWindow : Window
         StatusBar.Background = Make(high ? "#000000" : "#F0F0F0");
         StatusBar.BorderBrush = Make(high ? "#FFFFFF" : "#C8C8C8");
         MessageSplitter.Background = LiveSplitter.Background = Make(high ? "#FFFFFF" : "#808080");
+        breakpointMargin.HighContrast = high;
         livePanel?.ApplyAppearance(Math.Max(16, settings.FontSize), high);
 
         UpdateOptionButtons();
@@ -1319,6 +1338,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        followedText = Editor.Text;
         livePanel?.Follow(result);                 // D279 : les variables en direct suivent ce programme
         string dskPath = Path.ChangeExtension(path, ".dsk");
         string? textNote = null;
@@ -2110,6 +2130,11 @@ public partial class MainWindow : Window
         StatusText.Text = DirectCommands.LeadingNumber(row, out _) is int basic
             ? $"Ligne {basic} (rangée {caret.Line}), colonne {caret.Column}"
             : $"Rangée {caret.Line}, colonne {caret.Column}";
+        // D280 : ce que montre la marge, pour qui ne la voit pas
+        if (breakpoints.Lines.Contains(caret.Line))
+            StatusText.Text += ", point d'arrêt";
+        if (breakpointMargin.CurrentLine == caret.Line)
+            StatusText.Text += ", CPC arrêté ici";
         StatusRight.Text = $"CPC {CharacterSet.Name(settings.CpcVersion)}   Largeur visible : {visibleColumns} colonnes";
     }
 }

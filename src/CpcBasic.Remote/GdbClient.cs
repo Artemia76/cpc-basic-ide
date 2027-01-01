@@ -4,6 +4,7 @@
 // Il est distribué sans aucune garantie. Voir le fichier LICENSE.
 
 using System.Globalization;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 
@@ -32,6 +33,17 @@ public enum StopReason
     Write,
     Read,
     Access
+}
+
+/// <summary>Ce que fait le client, pour le pictogramme de rusty-cpc (D280).</summary>
+public enum ClientActivity
+{
+    /// <summary>Il regarde seulement : aucun pictogramme quand le CPC tourne.</summary>
+    Watching,
+    /// <summary>Il débogue (l'état d'un client qui n'annonce rien).</summary>
+    Debugging,
+    /// <summary>Le programme débogué est terminé.</summary>
+    Ended
 }
 
 /// <param name="Address">Zone surveillée : l'adresse lue ou écrite. Sinon null (voir PC).</param>
@@ -68,6 +80,7 @@ public sealed class GdbClient : IAsyncDisposable
     Part part;
     readonly StringBuilder body = new();
     char firstDigit;
+    string? early;      // message déjà reçu par HasStopped, pas encore lu
 
     GdbClient(TcpClient tcp, TimeSpan timeout)
     {
@@ -88,6 +101,9 @@ public sealed class GdbClient : IAsyncDisposable
                                                      TimeSpan? timeout = null, CancellationToken cancel = default)
     {
         TimeSpan limit = timeout ?? TimeSpan.FromSeconds(3);
+        string absent = $"Aucun émulateur ne répond sur {host}:{port}. Lancez-le avec : rusty-cpc --gdb {port}";
+        if (host == "127.0.0.1" && !IsPortOpenHere(port))
+            throw new GdbException(absent);
         var tcp = new TcpClient { NoDelay = true };
         GdbClient? client = null;
         try
@@ -100,7 +116,7 @@ public sealed class GdbClient : IAsyncDisposable
             }
             catch (Exception ex) when (ex is SocketException or OperationCanceledException && !cancel.IsCancellationRequested)
             {
-                throw new GdbException($"Aucun émulateur ne répond sur {host}:{port}. Lancez-le avec : rusty-cpc --gdb {port}", ex);
+                throw new GdbException(absent, ex);
             }
             client = new GdbClient(tcp, limit);
             await client.RequestAsync("?", cancel);
@@ -111,6 +127,19 @@ public sealed class GdbClient : IAsyncDisposable
             client?.Close();
             tcp.Dispose();
             throw;
+        }
+    }
+
+    // Windows met 2 secondes à refuser une connexion sur un port fermé : on regarde d'abord si quelqu'un y écoute (D280)
+    static bool IsPortOpenHere(int port)
+    {
+        try
+        {
+            return IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(l => l.Port == port);
+        }
+        catch (Exception ex) when (ex is NetworkInformationException or PlatformNotSupportedException)
+        {
+            return true;      // on ne sait pas : la connexion le dira
         }
     }
 
@@ -184,6 +213,43 @@ public sealed class GdbClient : IAsyncDisposable
         string reply = await ReceiveAsync(cancel);
         IsRunning = false;
         return ParseStop(reply);
+    }
+
+    /// <summary>Vrai si le CPC vient de s'arrêter de lui-même : WaitForStopAsync ou PauseAsync dira pourquoi. Ne le dérange pas.</summary>
+    public bool HasStopped()
+    {
+        if (!IsRunning || early is not null)
+            return early is not null;
+        try
+        {
+            while (early is null && (bufferAt < bufferEnd || stream.DataAvailable))
+            {
+                if (bufferAt == bufferEnd)
+                    (bufferAt, bufferEnd) = (0, stream.Read(buffer));
+                while (early is null && bufferAt < bufferEnd)
+                    early = Accept((char)buffer[bufferAt++]);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+            throw Lost(ex);
+        }
+        return early is not null;
+    }
+
+    /// <summary>Annonce ce que fait le client (rusty-cpc le montre). Un autre émulateur peut l'ignorer.</summary>
+    public async Task ShowActivityAsync(ClientActivity activity, CancellationToken cancel = default)
+    {
+        try
+        {
+            await MonitorAsync(activity switch
+            {
+                ClientActivity.Watching => "debug off",
+                ClientActivity.Ended => "debug end",
+                _ => "debug on"
+            }, cancel);
+        }
+        catch (GdbException) when (IsConnected) { }   // commande inconnue
     }
 
     /// <summary>Met le CPC en pause. Rend l'arrêt constaté : un point d'arrêt a pu être atteint juste avant.</summary>
@@ -338,6 +404,12 @@ public sealed class GdbClient : IAsyncDisposable
     {
         while (true)
         {
+            if (early is string received)
+            {
+                early = null;
+                await SendAsync([(byte)'+'], CancellationToken.None);
+                return received;
+            }
             while (bufferAt < bufferEnd)
                 if (Accept((char)buffer[bufferAt++]) is string message)
                 {

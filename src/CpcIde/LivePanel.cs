@@ -28,11 +28,14 @@ namespace CpcIde;
 /// <summary>
 /// Panneau « Variables en direct » (Ctrl+F4, D279) : les valeurs du programme pendant qu'il tourne dans rusty-cpc, relues
 /// deux fois par seconde. Un ● marque ce qui vient de changer. Entrée sur une variable, ou un double clic : la changer, comme
-/// en BASIC (SCORE%=500). Échap : retour à l'éditeur. Tout le dialogue avec l'émulateur est dans LiveVariables.
+/// en BASIC (SCORE%=500). Échap : retour à l'éditeur. Il montre aussi où en est un débogage (menu Débogage, D280). Tout le dialogue avec l'émulateur est dans LiveProgram.
 /// </summary>
 public sealed class LivePanel : UserControl
 {
-    static readonly TimeSpan Period = TimeSpan.FromMilliseconds(500);
+    static readonly TimeSpan Period = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>Les variables sont lues une fois sur cinq, ou dès que le CPC s'arrête à un point d'arrêt.</summary>
+    const int TicksPerRead = 5;
 
     // Une ligne de la liste, mise à jour sur place : la ligne choisie et le défilement ne bougent pas
     sealed class Row(ProgramSymbol symbol) : INotifyPropertyChanged
@@ -61,10 +64,12 @@ public sealed class LivePanel : UserControl
         public override string ToString() => Text;
     }
 
-    readonly LiveVariables live;
+    readonly LiveProgram live;
     readonly Func<CompileResult?> compile;
     readonly Func<CpcLanguage> language;
     readonly Action leave;
+    readonly Func<int, string> describeLine;
+    readonly Action<LiveSnapshot> changed;
     readonly DispatcherTimer timer = new() { Interval = Period };
     readonly TextBlock title = new() { Text = "Variables en direct", FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8) };
@@ -72,30 +77,40 @@ public sealed class LivePanel : UserControl
     readonly TextBox input = new() { PlaceholderText = "SCORE%=500" };
     readonly TextBlock answer = new() { TextWrapping = TextWrapping.Wrap };
     readonly Button pause = new() { Content = "Pause", IsEnabled = false };
+    readonly Button step = new() { Content = "Ligne suivante", IsEnabled = false };
     readonly Button inject = new() { Content = "Placer dans le CPC" };
     readonly DockPanel root = new() { Margin = new Thickness(10) };
 
     List<Row> rows = [];
-    int port;
+    int port, ticks;
     bool refreshing, hasProgram;
+
+    /// <summary>Un débogage est en cours : les points d'arrêt sont en place.</summary>
+    public bool IsDebugging { get; private set; }
 
     /// <param name="compile">Compile le texte de l'éditeur avec ses réglages ; null s'il a des erreurs.</param>
     /// <param name="language">Version du CPC, pour montrer les lettres accentuées des textes.</param>
     /// <param name="leave">Rend le clavier à l'éditeur.</param>
-    public LivePanel(int port, Func<CompileResult?> compile, Func<CpcLanguage> language, Action leave)
+    /// <param name="describeLine">« ligne 50 (rangée 5) » pour une rangée de l'éditeur.</param>
+    /// <param name="changed">Appelé après chaque lecture.</param>
+    public LivePanel(int port, Func<CompileResult?> compile, Func<CpcLanguage> language, Action leave, Func<int, string> describeLine,
+                     Action<LiveSnapshot> changed)
     {
         this.port = port;
         this.compile = compile;
         this.language = language;
         this.leave = leave;
-        live = new LiveVariables(port: port);
+        this.describeLine = describeLine;
+        this.changed = changed;
+        live = new LiveProgram(port: port);
 
         AutomationProperties.SetName(list, "Variables en direct");
         AutomationProperties.SetName(input, "Changer une variable, par exemple SCORE%=500");
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         AutomationProperties.SetLiveSetting(answer, AutomationLiveSetting.Polite);
         ToolTip.SetTip(inject, "Compile le programme et le place dans la mémoire du CPC, sans disquette. Le CPC doit être à l'invite Ready.");
-        ToolTip.SetTip(pause, "Arrête le CPC, ou le fait repartir");
+        ToolTip.SetTip(pause, "Arrête le CPC, ou le fait repartir (Ctrl+F10)");
+        ToolTip.SetTip(step, "Exécute une ligne du programme (F10)");
 
         list.ItemTemplate = new FuncDataTemplate<Row>((_, _) =>
         {
@@ -113,6 +128,7 @@ public sealed class LivePanel : UserControl
 
         var buttons = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         buttons.Children.Add(pause);
+        buttons.Children.Add(step);
         buttons.Children.Add(inject);
         var bottom = new StackPanel { Spacing = 4, Margin = new Thickness(0, 8, 0, 0) };
         bottom.Children.Add(input);
@@ -126,8 +142,13 @@ public sealed class LivePanel : UserControl
         root.Children.Add(list);
         Content = root;
 
-        timer.Tick += async (_, _) => await RefreshAsync();
-        pause.Click += async (_, _) => await TryAsync(async () => { await live.TogglePauseAsync(); return ""; });
+        timer.Tick += async (_, _) =>
+        {
+            if (++ticks >= TicksPerRead || live.HasStopped())
+                await RefreshAsync();
+        };
+        pause.Click += async (_, _) => await TogglePauseAsync();
+        step.Click += async (_, _) => await StepAsync();
         inject.Click += async (_, _) => await InjectAsync();
         list.DoubleTapped += (_, _) => EditSelected();
         // « Tunnel » : avant la liste, qui garde Entrée pour elle
@@ -171,6 +192,36 @@ public sealed class LivePanel : UserControl
         await live.DisposeAsync();
     }
 
+    // ---------- Commandes du menu Débogage (D280) ; une erreur est montrée dans le panneau ----------
+
+    public async Task<bool> IsEmulatorThereAsync()
+    {
+        try
+        {
+            return await live.IsEmulatorThereAsync();
+        }
+        catch (ObjectDisposedException)
+        {
+            return false;      // panneau fermé entre-temps
+        }
+    }
+
+    public async Task RunAsync(bool debug, IReadOnlyList<int> breakLines)
+    {
+        SetText(answer, "Le CPC redémarre... (sur un CPC Plus, choisissez le BASIC dans son menu : F1)");
+        await TryAsync(async () =>
+        {
+            await live.SetBreakLinesAsync(breakLines);
+            await live.RunAsync(debug);
+            return debug ? $"✓ Programme lancé avec débogage, {breakLines.Count} point(s) d'arrêt." : "✓ Programme lancé.";
+        });
+    }
+
+    public Task TogglePauseAsync() => TryAsync(async () => { await live.TogglePauseAsync(); return ""; });
+    public Task StepAsync() => TryAsync(async () => { await live.StepLineAsync(); return ""; });
+    public Task StopProgramAsync() => TryAsync(async () => { await live.StopAsync(); return "Programme arrêté, le CPC a redémarré."; });
+    public Task SetBreakLinesAsync(IReadOnlyList<int> lines) => TryAsync(async () => { await live.SetBreakLinesAsync(lines); return ""; });
+
     /// <summary>Un autre programme est ouvert dans l'éditeur, ou ses réglages ont changé.</summary>
     public void Recompile() => Follow(compile());
 
@@ -206,7 +257,7 @@ public sealed class LivePanel : UserControl
             text.FontSize = fontSize;
             text.Foreground = fore;
         }
-        list.FontSize = input.FontSize = pause.FontSize = inject.FontSize = fontSize;
+        list.FontSize = input.FontSize = pause.FontSize = step.FontSize = inject.FontSize = fontSize;
         list.Background = back;
         list.Foreground = fore;
 
@@ -232,6 +283,7 @@ public sealed class LivePanel : UserControl
         if (refreshing)        // l'émulateur met du temps à répondre : ce tour est sauté
             return;
         refreshing = true;
+        ticks = 0;
         try
         {
             List<Row> shown = rows;
@@ -251,18 +303,23 @@ public sealed class LivePanel : UserControl
         SetText(status, snapshot.State switch
         {
             LiveState.NoProgram => "Le programme a des erreurs (F5 pour les voir) : pas de variables à suivre.",
-            LiveState.NoEmulator => $"En attente de l'émulateur. Lancez : rusty-cpc 6128 --gdb {port}"
+            LiveState.NoEmulator => $"En attente de l'émulateur. Ctrl+R le lance, ou lancez : rusty-cpc 6128 --gdb {port}"
                                     + (snapshot.Error?.Contains("un seul client") == true ? " (ou fermez l'autre outil qui y est connecté)." : ""),
-            LiveState.NotLoaded => "Connecté, mais ce programme n'est pas dans la mémoire du CPC. Lancez-le (F5, puis RUN), ou placez-le directement. "
-                                   + "Si vous l'avez modifié, recompilez-le.",
-            LiveState.Paused => "CPC en pause.",
+            LiveState.NotLoaded => "Connecté, mais ce programme n'est pas dans la mémoire du CPC. Ctrl+R l'y lance, "
+                                   + "Ctrl+Maj+R avec débogage.",
+            LiveState.Paused => $"{(snapshot.Debugging ? "Débogage : " : "")}CPC arrêté"
+                                + (snapshot.Line is int line ? $", {describeLine(line)}." : "."),
+            LiveState.Ended => "Débogage : le programme est terminé. Voici ses variables à la fin.",
+            _ when snapshot.Debugging => "Débogage : le programme tourne.",
             _ => rows.Count == 0 ? "Le programme tourne. Il n'a pas de variable." : "Le programme est dans le CPC."
         });
-        bool connected = snapshot.State is LiveState.NotLoaded or LiveState.Running or LiveState.Paused;
-        pause.IsEnabled = connected;
-        inject.IsEnabled = connected;
-        if (snapshot.State is LiveState.Running or LiveState.Paused)
-            pause.Content = snapshot.State == LiveState.Paused ? "Continuer" : "Pause";
+        IsDebugging = snapshot.Debugging;
+        bool connected = snapshot.State is not (LiveState.NoProgram or LiveState.NoEmulator);
+        pause.IsEnabled = inject.IsEnabled = connected;
+        step.IsEnabled = snapshot.State == LiveState.Paused;
+        if (snapshot.State != LiveState.NotLoaded)
+            pause.Content = snapshot.State is LiveState.Paused or LiveState.Ended ? "Continuer" : "Pause";
+        changed(snapshot);
 
         if (snapshot.Values.Count != rows.Count || rows.Count == 0)
         {
@@ -300,7 +357,8 @@ public sealed class LivePanel : UserControl
         input.CaretIndex = input.Text.Length;
     }
 
-    async Task InjectAsync()
+    /// <summary>Place le programme dans la mémoire du CPC, sans le lancer.</summary>
+    public async Task InjectAsync()
     {
         CompileResult? program = compile();
         Follow(program);

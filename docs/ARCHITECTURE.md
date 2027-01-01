@@ -20,7 +20,7 @@ Trois idées guident le projet :
 | **CpcBasic.Core** (bibliothèque) | Analyse du BASIC, génération Z80, liaison sélective, écriture de la disquette | Rien |
 | **CpcBasic.Remote** (bibliothèque) | Lit et change les registres, la mémoire et les variables BASIC d'un émulateur, par le protocole de GDB (D278) | Core |
 | **CpcBasic.Cli** (ligne de commande) | Compile un fichier `.bas` en `.dsk` ; mise au point dans un émulateur (`--emu`) | Core, Remote |
-| **CpcIde** (éditeur graphique Avalonia) | Édition, coloration, ouvrir, enregistrer, compiler, panneau de messages, variables en direct (D279) | Core, Remote |
+| **CpcIde** (éditeur graphique Avalonia) | Édition, coloration, ouvrir, enregistrer, compiler, panneau de messages, variables en direct (D279), débogage dans l'émulateur (D280) | Core, Remote |
 
 Organisation actuelle :
 
@@ -33,7 +33,7 @@ cpc-basic-ide/
       Codegen/     Z80Emitter, CodeGenerator, RuntimeLibrary (modules et liaison)
       Output/      DiskImage, BasicLoader, ByteUtil
       Compiler.cs  enchaîne analyse, génération, disquette
-    CpcBasic.Remote/  GdbClient, CpcRegisters, BasicVariables, LiveVariables, RemoteConsole
+    CpcBasic.Remote/  GdbClient, CpcRegisters, BasicVariables, LiveProgram, RemoteConsole
     CpcBasic.Cli/  outil en ligne de commande
     CpcIde/        MainWindow, LivePanel, BasicColorizer, App
   tests/CpcBasic.Tests/   tests automatiques
