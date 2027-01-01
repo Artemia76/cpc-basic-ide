@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Icône de CPC BASIC IDE : un écran bleu et un programme coloré. Dessin original, même licence que le projet (GPL v3). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <rect x="8" y="16" width="240" height="176" rx="18" fill="#2B2B30"/>
+  <rect x="24" y="32" width="208" height="136" rx="6" fill="#000080"/>
+  <rect x="48" y="48" width="8" height="8" fill="#FFFF00"/>
+  <rect x="40" y="56" width="8" height="8" fill="#FFFF00"/>
+  <rect x="48" y="56" width="8" height="8" fill="#FFFF00"/>
+  <rect x="48" y="64" width="8" height="8" fill="#FFFF00"/>
+  <rect x="48" y="72" width="8" height="8" fill="#FFFF00"/>
+  <rect x="40" y="80" width="8" height="8" fill="#FFFF00"/>
+  <rect x="48" y="80" width="8" height="8" fill="#FFFF00"/>
+  <rect x="56" y="80" width="8" height="8" fill="#FFFF00"/>
+  <rect x="72" y="48" width="8" height="8" fill="#FFFF00"/>
+  <rect x="80" y="48" width="8" height="8" fill="#FFFF00"/>
+  <rect x="88" y="48" width="8" height="8" fill="#FFFF00"/>
+  <rect x="72" y="56" width="8" height="8" fill="#FFFF00"/>
+  <rect x="88" y="56" width="8" height="8" fill="#FFFF00"/>
+  <rect x="72" y="64" width="8" height="8" fill="#FFFF00"/>
+  <rect x="88" y="64" width="8" height="8" fill="#FFFF00"/>
+  <rect x="72" y="72" width="8" height="8" fill="#FFFF00"/>
+  <rect x="88" y="72" width="8" height="8" fill="#FFFF00"/>
+  <rect x="72" y="80" width="8" height="8" fill="#FFFF00"/>
+  <rect x="80" y="80" width="8" height="8" fill="#FFFF00"/>
+  <rect x="88" y="80" width="8" height="8" fill="#FFFF00"/>
+  <rect x="112" y="56" width="72" height="8" fill="#00FFFF"/>
+  <rect x="112" y="72" width="48" height="8" fill="#00FF00"/>
+  <rect x="40" y="104" width="32" height="8" fill="#9A80FF"/>
+  <rect x="80" y="104" width="64" height="8" fill="#00FFFF"/>
+  <rect x="152" y="104" width="40" height="8" fill="#FFFFFF"/>
+  <rect x="40" y="120" width="32" height="8" fill="#9A80FF"/>
+  <rect x="80" y="120" width="40" height="8" fill="#00FF00"/>
+  <rect x="40" y="136" width="16" height="16" fill="#FFFF00"/>
+  <rect x="32" y="176" width="24" height="8" fill="#E02020"/>
+  <rect x="56" y="176" width="24" height="8" fill="#20B040"/>
+  <rect x="80" y="176" width="24" height="8" fill="#3060E0"/>
+  <rect x="104" y="192" width="48" height="20" fill="#2B2B30"/>
+  <rect x="64" y="212" width="128" height="20" rx="8" fill="#2B2B30"/>
+</svg>
