@@ -2255,6 +2255,16 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 
 ---
 
+## D281 : portabilité sous Linux (1er janv. 2027) (demande de l'utilisateur ; 2811 tests réussis ; essayé sous Arch Linux, sur un écran virtuel)
+
+- **Essayé :** compilation, tests, exemples, ouverture de l'éditeur. Le paquet autonome (`dotnet publish src/CpcIde -c Release -r linux-x64 --self-contained true`) s'ouvre.
+- **Corrigé, police :** sans Consolas ni Cascadia Code, l'éditeur prenait une police à largeur variable et les colonnes n'étaient plus alignées. DejaVu Sans Mono, Liberation Mono et Noto Sans Mono sont ajoutées à la liste ; rien ne change sous Windows.
+- **Corrigé, majuscules :** Linux distingue `JEU.BAS` de `jeu.bas` : `RUN "nom"` et les bibliothèques ne trouvaient pas les fichiers dont l'extension est en majuscules. `FileSearch` cherche sans regarder les majuscules.
+- **Corrigé, chemins :** `LibraryCommandFile.StemOf` accepte `\` et `/` sur tous les systèmes.
+- **Limites connues :** « Écouter » (éditeur de bruitages) ne marche que sous Windows. Avec .NET 11 seul, il faut `DOTNET_ROLL_FORWARD=Major` pour lancer le projet ou les tests. Il n'y a pas encore de script qui fait le paquet Linux.
+
+---
+
 ## Notes de fin de session (modèle)
 
 ```

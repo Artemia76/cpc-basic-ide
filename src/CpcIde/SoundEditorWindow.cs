@@ -201,7 +201,7 @@ public sealed class SoundEditorWindow : Window
     readonly SoundCurve toneCurve = new(Color.FromRgb(90, 180, 255)) { HorizontalAlignment = HorizontalAlignment.Left };
     readonly WrapPanel toneCurveRow;
     readonly TextBlock help;
-    readonly TextBlock lines = new() { FontSize = 18, FontFamily = new FontFamily("Consolas, Courier New, monospace"), TextWrapping = TextWrapping.Wrap, MaxWidth = 760 };
+    readonly TextBlock lines = new() { FontSize = 18, FontFamily = new FontFamily("Consolas, Courier New, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"), TextWrapping = TextWrapping.Wrap, MaxWidth = 760 };
     readonly TextBlock note2 = new() { FontSize = 15, TextWrapping = TextWrapping.Wrap, MaxWidth = 760 };
     byte[]? playing;                                             // gardé tant que Windows joue le son
     bool loading = true;                                         // pendant que les cases se remplissent
@@ -211,7 +211,7 @@ public sealed class SoundEditorWindow : Window
     static string[]? lastEnv, lastEnt;
     // Le bruitage (D265) : les sons ajoutés, gardés aussi jusqu'à la fermeture de l'éditeur
     static readonly List<SoundSettings> effect = [];
-    readonly ListBox effectList = new() { FontSize = 16, FontFamily = new FontFamily("Consolas, Courier New, monospace"), MaxHeight = 150, MinWidth = 420 };
+    readonly ListBox effectList = new() { FontSize = 16, FontFamily = new FontFamily("Consolas, Courier New, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"), MaxHeight = 150, MinWidth = 420 };
     readonly TextBlock effectInfo = new() { FontSize = 15, TextWrapping = TextWrapping.Wrap, MaxWidth = 760 };
 
     /// <param name="programText">Le texte du programme (pour proposer un numéro de ligne, et retrouver ENV et ENT).</param>
