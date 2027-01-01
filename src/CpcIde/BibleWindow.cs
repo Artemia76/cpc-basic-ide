@@ -221,7 +221,7 @@ public sealed class BibleWindow : Window
             if (part.Groups[1].Success)
                 inlines.Add(new Run(part.Groups[1].Value) { FontWeight = FontWeight.Bold });
             else if (part.Groups[2].Success)
-                inlines.Add(new Run(part.Groups[2].Value) { FontFamily = new FontFamily("Consolas, Courier New, monospace") });
+                inlines.Add(new Run(part.Groups[2].Value) { FontFamily = new FontFamily("Consolas, Courier New, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace") });
             else
                 inlines.Add(new Run(part.Value));
         }
@@ -239,7 +239,7 @@ public sealed class BibleWindow : Window
         Child = new SelectableTextBlock
         {
             Text = text,
-            FontFamily = new FontFamily("Consolas, Courier New, monospace"),
+            FontFamily = new FontFamily("Consolas, Courier New, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"),
             FontSize = fontSize,
             Foreground = codeFore,
             TextWrapping = TextWrapping.Wrap

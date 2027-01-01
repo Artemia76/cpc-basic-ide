@@ -73,14 +73,14 @@ public sealed class LibraryCatalog
         if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
             return;
 
-        foreach (string loose in Sorted(Directory.GetFiles(root, "*" + LibraryCommandFile.Extension)))
+        foreach (string loose in Sorted(FileSearch.Files(root, "*" + LibraryCommandFile.Extension)))
             errors.Add(new CatalogError(Path.GetFileName(loose), 0,
                 "ce fichier n'est dans aucune bibliothèque : rangez-le dans un dossier (par exemple GRAPHIQUE)."));
 
         foreach (string folder in Sorted(Directory.GetDirectories(root)))
         {
             string library = Path.GetFileName(folder);
-            foreach (string file in Sorted(Directory.GetFiles(folder, "*" + LibraryCommandFile.Extension)))
+            foreach (string file in Sorted(FileSearch.Files(folder, "*" + LibraryCommandFile.Extension)))
             {
                 string text;
                 try
@@ -97,7 +97,7 @@ public sealed class LibraryCatalog
         }
     }
 
-    static IEnumerable<string> Sorted(string[] paths) => paths.OrderBy(p => p, StringComparer.OrdinalIgnoreCase);
+    static IEnumerable<string> Sorted(IEnumerable<string> paths) => paths.OrderBy(p => p, StringComparer.OrdinalIgnoreCase);
 
     void Add(CatalogSource source)
     {

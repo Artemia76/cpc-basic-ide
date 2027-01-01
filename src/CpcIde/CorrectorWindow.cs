@@ -67,7 +67,7 @@ public sealed class CorrectorWindow : Window
             Child = new SelectableTextBlock
             {
                 Text = text,
-                FontFamily = new FontFamily("Consolas, Courier New, monospace"),
+                FontFamily = new FontFamily("Consolas, Courier New, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"),
                 FontSize = fontSize,
                 Foreground = lineFore,
                 TextWrapping = TextWrapping.Wrap

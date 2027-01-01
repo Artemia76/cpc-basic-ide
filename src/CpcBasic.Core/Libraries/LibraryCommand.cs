@@ -304,7 +304,7 @@ public static class LibraryCommandFile
     /// <summary>Nom du fichier sans dossier ni extension (« STAR.cmd.asm » donne « STAR »).</summary>
     public static string StemOf(string fileName)
     {
-        string file = Path.GetFileName(fileName);
+        string file = fileName[(fileName.LastIndexOfAny(['\\', '/']) + 1)..];      // les deux barres, sur tous les systèmes (D281)
         if (file.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
             return file[..^Extension.Length];
         return Path.GetFileNameWithoutExtension(file);

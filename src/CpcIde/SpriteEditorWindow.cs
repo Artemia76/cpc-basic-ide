@@ -65,7 +65,7 @@ public sealed class SpriteEditorWindow : Window
     readonly TextBox width = new() { Text = "8", Width = 60, FontSize = 18 };
     readonly TextBox height = new() { Text = "8", Width = 60, FontSize = 18 };
     readonly TextBox number = new() { Width = 100, FontSize = 18 };
-    readonly TextBlock lines = new() { FontSize = 15, FontFamily = new FontFamily("Consolas, Courier New, monospace"), TextWrapping = TextWrapping.Wrap, MaxWidth = 760 };
+    readonly TextBlock lines = new() { FontSize = 15, FontFamily = new FontFamily("Consolas, Courier New, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"), TextWrapping = TextWrapping.Wrap, MaxWidth = 760 };
     readonly TextBlock note = new() { FontSize = 15, TextWrapping = TextWrapping.Wrap, MaxWidth = 760 };
     char pen = '1';
     readonly SpritePreview preview = new() { Paint = Brush, HorizontalAlignment = HorizontalAlignment.Left };

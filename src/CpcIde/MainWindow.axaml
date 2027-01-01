@@ -196,7 +196,7 @@
             <Grid x:Name="EditorArea" Grid.Row="0" ColumnDefinitions="*,Auto,Auto">
                 <AvaloniaEdit:TextEditor x:Name="Editor" Grid.Column="0"
                                          ShowLineNumbers="True"
-                                         FontFamily="Cascadia Code,Consolas,Menlo,Monospace"
+                                         FontFamily="Cascadia Code,Consolas,Menlo,DejaVu Sans Mono,Liberation Mono,Noto Sans Mono,Monospace"
                                          FontSize="16"
                                          Background="#000080"
                                          Foreground="#FFFF00"

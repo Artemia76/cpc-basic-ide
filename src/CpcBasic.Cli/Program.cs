@@ -96,7 +96,7 @@ if (args[0] == "--gx4000")
         string cartFolder = Path.GetDirectoryName(Path.GetFullPath(args[1])) ?? ".";
         ProgramSource? FindCart(string program)
         {
-            string? file = Directory.EnumerateFiles(cartFolder, "*.bas")
+            string? file = FileSearch.Files(cartFolder, "*.bas")
                 .FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(program, StringComparison.OrdinalIgnoreCase));
             return file is null ? null : new ProgramSource(File.ReadAllText(file), CompilerOptions.Default);
         }

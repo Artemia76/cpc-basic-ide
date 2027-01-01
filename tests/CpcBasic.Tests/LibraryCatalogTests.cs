@@ -104,6 +104,29 @@ public class LibraryCatalogTests
         }
     }
 
+    // Sous Linux, « *.cmd.asm » ne trouvait pas LUNE.CMD.ASM (D281)
+    [Fact]
+    public void Les_majuscules_des_noms_de_fichiers_ne_comptent_pas()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "cpcbasic-majuscules-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string library = Path.Combine(root, "GRAPHIQUE");
+            Directory.CreateDirectory(library);
+            System.IO.File.WriteAllText(Path.Combine(library, "LUNE.CMD.ASM"), File("LUNE"));
+            System.IO.File.WriteAllText(Path.Combine(library, "JEU.BAS"), "10 END");
+            System.IO.File.WriteAllText(Path.Combine(library, "suite.bas"), "10 END");
+
+            Assert.NotNull(LibraryCatalog.Load(null, root).Find("LUNE"));
+            Assert.Equal(["JEU.BAS", "suite.bas"],
+                         CpcBasic.Core.FileSearch.Files(library, "*.bas").Select(Path.GetFileName).Order(StringComparer.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public void Un_dossier_absent_donne_un_catalogue_vide()
     {
