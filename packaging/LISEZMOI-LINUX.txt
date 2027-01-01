@@ -15,6 +15,19 @@ Pour un PC 64 bits (x86-64). Dans un terminal :
 
 Il n'est pas utile d'installer .NET.
 
+Pour l'avoir dans le menu des applications, avec son icone :
+
+    ./installer.sh
+
+Tout va dans votre dossier personnel (~/.local/share/cpc-basic-ide), sans
+sudo. Le dossier extrait peut ensuite etre efface. Pour mettre a jour,
+lancez installer.sh depuis le nouveau paquet. Pour enlever le programme :
+
+    ~/.local/share/cpc-basic-ide/installer.sh --desinstaller
+
+Vos reglages, et les fichiers ajoutes ou modifies dans ce dossier, sont
+gardes.
+
 Si l'editeur ne s'ouvre pas, lisez le message dans le terminal. Il peut
 manquer une bibliotheque du systeme : ICU (libicu), fontconfig, ou celles
 de X11 (libX11, libICE, libSM). Sous Wayland, il faut XWayland, presque
