@@ -27,8 +27,11 @@ echo "=== Ajout des fichiers d'accompagnement ==="
 find examples -maxdepth 1 -type f \( -iname '*.bas' -o -iname '*.bin' -o -iname '*.cmp' \) -exec cp -t "$OUT/examples" {} +
 cp docs/COMPATIBILITE-LOCOMOTIVE.md "$OUT/COMPATIBILITE.md"
 cp docs/RUNTIME-EXCEPTION.md "$OUT/EXCEPTION-LIAISON.md"
-cp packaging/LISEZMOI.txt packaging/LISEZMOI-LINUX.txt LICENSE "$OUT/"
-chmod 755 "$OUT/CpcIde"
+cp packaging/LISEZMOI.txt packaging/LISEZMOI-LINUX.txt packaging/cpc-basic-ide.svg packaging/installer.sh LICENSE "$OUT/"
+chmod 755 "$OUT/CpcIde" "$OUT/installer.sh"
+
+echo "=== Liste des fichiers (pour installer.sh, D284) ==="
+(cd "$OUT" && find . -type f ! -name fichiers.sha256 -printf '%P\0' | sort -z | xargs -0 sha256sum > fichiers.sha256)
 
 echo "=== Création de l'archive .tar.gz ==="
 # tar garde le droit d'exécution de CpcIde, qu'un .zip peut perdre

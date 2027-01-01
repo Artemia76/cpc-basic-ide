@@ -2233,6 +2233,15 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 
 ---
 
+## D284 : installation sous Linux, avec une icône (1er janv. 2027) (demande de l'utilisateur ; essayé sous Arch Linux)
+
+- **Fait :** `installer.sh`, dans le paquet Linux, copie le programme dans `~/.local/share/cpc-basic-ide` et l'ajoute au menu des applications. Sans sudo. `--desinstaller` l'enlève.
+- **Fichiers de l'utilisateur :** seuls les fichiers du paquet sont remplacés ou enlevés (liste et sommes dans `fichiers.sha256`, écrite par `build-release.sh`). Un exemple modifié est gardé sous le nom `FICHIER.modifie` ; les réglages ne sont pas touchés.
+- **Icône :** `packaging/cpc-basic-ide.svg`, dessin original (un écran bleu et un programme coloré), sans logo d'Amstrad.
+- **Limite connue :** l'éditeur n'ouvre pas encore un fichier donné au lancement : les `.bas` ne sont donc pas associés au programme.
+
+---
+
 ## Notes de fin de session (modèle)
 
 ```
